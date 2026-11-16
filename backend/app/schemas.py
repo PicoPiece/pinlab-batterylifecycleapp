@@ -343,6 +343,54 @@ class TelemetryGatewayRead(BaseModel):
     connectivity: TelemetryConnectivityRead
 
 
+class GatewayIdentityRead(BaseModel):
+    mac: str | None
+    hardware_model: str | None
+    hardware_revision: str | None
+    firmware_version: str | None
+    firmware_commit: str | None
+    identity_source: str | None
+    last_seen_at: datetime | None
+
+
+class BmsIdentityRead(BaseModel):
+    serial_number: str | None
+    device_type: str | None
+    hardware_version: str | None
+    firmware_version: str | None
+    protocol: str | None
+    identity_source: str | None
+    last_seen_at: datetime | None
+
+
+class BatteryPresenceUpdate(BaseModel):
+    session_id: str = Field(min_length=8, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
+    active: bool
+
+
+class BatteryPresenceRead(BaseModel):
+    battery_id: int
+    session_id: str
+    active: bool
+    viewer_count: int
+    gateway_id: str | None
+    published: bool
+    reason: str | None
+    lease_seconds: int
+    heartbeat_seconds: int
+
+
+class DeviceIdentityRead(BaseModel):
+    battery_id: int
+    asset_id: str
+    gateway_id: str | None
+    battery_slot: int | None
+    gateway: GatewayIdentityRead | None
+    bms: BmsIdentityRead | None
+    last_seen_at: datetime | None
+    identity_source: str | None
+
+
 class TelemetrySampleRead(BaseModel):
     id: int
     message_id: str

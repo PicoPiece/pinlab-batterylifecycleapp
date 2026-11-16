@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pinlab.picopiece.com/schemas/mqtt/identity-v1.schema.json",
+  "title": "PinLab MQTT Device Identity v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "gateway_id"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "gateway_id": {"type": "string", "pattern": "^GW-[A-Za-z0-9_-]{1,64}$"},
+    "identity_source": {"type": ["string", "null"], "maxLength": 80},
+    "last_seen": {"type": ["string", "null"], "format": "date-time"},
+    "gateway": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "mac": {"type": ["string", "null"], "maxLength": 64},
+        "hardware_model": {"type": ["string", "null"], "maxLength": 120},
+        "hardware_revision": {"type": ["string", "null"], "maxLength": 80},
+        "firmware_version": {"type": ["string", "null"], "maxLength": 120},
+        "firmware_commit": {"type": ["string", "null"], "maxLength": 120}
+      }
+    },
+    "connected_device": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"type": ["string", "null"], "maxLength": 80},
+        "serial_number": {"type": ["string", "null"], "maxLength": 120},
+        "hardware_version": {"type": ["string", "null"], "maxLength": 80},
+        "firmware_version": {"type": ["string", "null"], "maxLength": 120},
+        "protocol": {"type": ["string", "null"], "maxLength": 64}
+      }
+    }
+  }
+}

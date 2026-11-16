@@ -308,6 +308,87 @@ class Gateway(Base):
     )
 
 
+class GatewayIdentity(Base):
+    """Latest reported hardware/firmware identity for a gateway.
+
+    Identity fields are nullable because firmware must not invent values it
+    cannot read. A later message only updates fields that are present.
+    """
+
+    __tablename__ = "gateway_identities"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    gateway_id: Mapped[int] = mapped_column(
+        ForeignKey("gateways.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
+    mac: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    hardware_model: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    hardware_revision: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    firmware_version: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    firmware_commit: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    identity_source: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    raw_payload: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+    gateway: Mapped[Gateway] = relationship()
+
+
+class BmsIdentity(Base):
+    """Latest identity of the BMS currently connected to a gateway."""
+
+    __tablename__ = "bms_identities"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    gateway_id: Mapped[int] = mapped_column(
+        ForeignKey("gateways.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
+    serial_number: Mapped[str | None] = mapped_column(String(120), unique=True, nullable=True)
+    device_type: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    hardware_version: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    firmware_version: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    protocol: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    identity_source: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    raw_payload: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+    gateway: Mapped[Gateway] = relationship()
+
+
+class BatteryPresenceSession(Base):
+    """Short-lived screen-presence sessions used to publish battery_view commands."""
+
+    __tablename__ = "battery_presence_sessions"
+    __table_args__ = (
+        Index("ix_battery_presence_active_lookup", "battery_id", "is_active", "last_seen_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    session_id: Mapped[str] = mapped_column(String(128), unique=True, index=True, nullable=False)
+    battery_id: Mapped[int] = mapped_column(
+        ForeignKey("batteries.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+    battery: Mapped[Battery] = relationship()
+    user: Mapped[User] = relationship()
+
+
 class GatewayBatteryAssignment(Base):
     __tablename__ = "gateway_battery_assignments"
     __table_args__ = (

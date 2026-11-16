@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     mqtt_tls: bool = False
     mqtt_allow_simulated: bool = False
     mqtt_max_payload_bytes: int = 65536
+    mqtt_command_client_id: str = "pinlab-command-publisher"
+    mqtt_command_username: str | None = None
+    mqtt_command_password: str | None = None
+    battery_view_lease_seconds: int = 45
+    battery_view_heartbeat_seconds: int = 15
     telemetry_retention_days: int = 7
 
     model_config = SettingsConfigDict(
