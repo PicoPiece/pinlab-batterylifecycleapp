@@ -73,6 +73,7 @@ export function DeviceIdentityCard({
       </div>
       <dl className="device-identity-grid">
         <div><dt>{t("passport.gatewayId")}</dt><dd>{resolvedGatewayId}</dd></div>
+        <div><dt>{t("passport.gatewayMac")}</dt><dd>{valueOrUnknown(gateway?.mac, unknown)}</dd></div>
         <div><dt>{t("passport.gatewayHwVersion")}</dt><dd>{valueOrUnknown(gateway?.hardware_revision, unknown)}</dd></div>
         <div><dt>{t("passport.gatewayFwVersion")}</dt><dd>{valueOrUnknown(gateway?.firmware_version, unknown)}</dd></div>
         <div><dt>{t("passport.bmsSerial")}</dt><dd>{valueOrUnknown(bms?.serial_number, unknown)}</dd></div>

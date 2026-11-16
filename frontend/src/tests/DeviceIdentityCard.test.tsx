@@ -27,7 +27,7 @@ describe("DeviceIdentityCard", () => {
       gateway_id: "GW-000001",
       battery_slot: 0,
       gateway: {
-        mac: null,
+        mac: "28:84:85:87:db:ec",
         hardware_model: "ESP32-S3",
         hardware_revision: null,
         firmware_version: "0.6.0",
@@ -53,6 +53,8 @@ describe("DeviceIdentityCard", () => {
     expect(await screen.findByText("BMS-001")).toBeTruthy();
     expect(screen.getByText("0.6.0")).toBeTruthy();
     expect(screen.getByText("BMS-1.2.3")).toBeTruthy();
+    // MAC must be rendered (Mission 030 regression: it was missing from the card)
+    expect(screen.getByText("28:84:85:87:db:ec")).toBeTruthy();
     expect(screen.getAllByText("Chưa rõ").length).toBeGreaterThanOrEqual(2);
   });
 });
