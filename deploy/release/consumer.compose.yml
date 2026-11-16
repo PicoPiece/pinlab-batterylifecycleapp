@@ -1,0 +1,22 @@
+# Reproducible manifest for the production MQTT consumer.
+# Replaces the hand-run container `pinlab-prod-mqtt-ingest`.
+# Secrets come from an env file (mode 600) created at deploy time; never committed.
+name: pinlab-mqtt-prod
+
+services:
+  consumer:
+    image: ${CONSUMER_IMAGE_TAG:?set CONSUMER_IMAGE_TAG}
+    command: ["python", "-m", "app.mqtt_consumer"]
+    restart: unless-stopped
+    env_file: [./consumer.env]          # 600, generated, deleted after rollout
+    networks: [appnet, mqtt]
+    logging:
+      driver: json-file
+
+networks:
+  appnet:
+    external: true
+    name: pinlab-app-network
+  mqtt:
+    external: true
+    name: pinlab-mqtt-dev-net
