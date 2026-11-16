@@ -5,9 +5,12 @@ name: pinlab-mqtt-prod
 
 services:
   consumer:
+    container_name: pinlab-prod-mqtt-ingest
     image: ${CONSUMER_IMAGE_TAG:?set CONSUMER_IMAGE_TAG}
     command: ["python", "-m", "app.mqtt_consumer"]
     restart: unless-stopped
+    healthcheck:
+      disable: true    # no HTTP server; the image default probes :8000
     env_file: [./consumer.env]          # 600, generated, deleted after rollout
     networks: [appnet, mqtt]
     logging:
