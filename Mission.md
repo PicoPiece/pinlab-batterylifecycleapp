@@ -438,7 +438,7 @@
 - **Status:** **PARTIAL — implementation and simulated integration PASS; real ESP32/firmware E2E BLOCKED.**
 - **Branches:** `mission-021-backend`, `mission-021-web`
 - **Base:** `8a072be` (`main`)
-- **Evidence:** `docs/MISSION021_SERVER_INTEGRATION.md`, `docs/MQTT_DEVICE_IDENTITY_PRESENCE_V1.md`, `backend/app/mqtt/schema/identity-v1.schema.json`.
+- **Evidence:** `docs/MISSION021_SERVER_INTEGRATION.md`, `docs/MISSION021_MQTT_DELIVERY_INVESTIGATION.md`, `docs/MISSION021_INTEGRATION_EVIDENCE.md`, `docs/MQTT_DEVICE_IDENTITY_PRESENCE_V1.md`, `backend/app/mqtt/schema/identity-v1.schema.json`.
 - **Database:** additive migration `b2c3d4e5f6a7` (development only; not applied to production).
 - **Identity:** separate GatewayIdentity and BmsIdentity records; nullable unknown fields; authorized battery identity endpoint; Battery Detail card.
 - **Presence:** unique viewer session, 15-second heartbeat, 45-second lease field, multi-viewer aggregation, active=false on hide/unmount/pagehide, single reusable backend MQTT publisher.
