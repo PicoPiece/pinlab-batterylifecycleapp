@@ -139,6 +139,7 @@ def _update_presence_locked(
                 battery_id=battery.id,
                 active=active,
                 viewer_count=viewer_count,
+                session_id=session_id,
             )
             published = True
         except PublisherUnavailable as exc:

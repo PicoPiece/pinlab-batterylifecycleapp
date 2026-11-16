@@ -65,18 +65,35 @@ class MqttCommandPublisher:
         battery_id: int,
         active: bool,
         viewer_count: int,
+        session_id: str,
     ) -> dict[str, Any]:
+        """Publish one battery_view command in the firmware wire contract.
+
+        The gateway command dispatcher (firmware ``command_dispatcher``) keys a
+        battery view by ``session_id`` and requires ``type == "battery_view"``
+        plus a boolean ``active``. ``lease_ms`` and ``request_id`` are the
+        firmware names for the backend's lease and correlation id; the legacy
+        ``lease_seconds`` / ``command_id`` fields are still emitted so existing
+        consumers keep working.
+        """
+        if not isinstance(session_id, str) or not session_id:
+            raise ValueError("session_id is required for a battery_view command")
         with self._lock:
             client = self._client_or_raise()
             topic = f"pinlab/v1/gateways/{gateway_id}/commands"
+            request_id = str(uuid4())
             payload = {
                 "schema_version": 1,
+                "type": "battery_view",
                 "command": "battery_view",
-                "command_id": str(uuid4()),
+                "command_id": request_id,
+                "request_id": request_id,
                 "gateway_id": gateway_id,
                 "battery_id": battery_id,
+                "session_id": session_id,
                 "active": active,
                 "viewer_sessions": viewer_count,
+                "lease_ms": int(settings.battery_view_lease_seconds) * 1000,
                 "lease_seconds": settings.battery_view_lease_seconds,
                 "heartbeat_seconds": settings.battery_view_heartbeat_seconds,
                 "sent_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),

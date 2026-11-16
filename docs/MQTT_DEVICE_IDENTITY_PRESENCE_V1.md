@@ -17,7 +17,52 @@ boot, BMS connection, firmware change and periodically while connected.
 ## Identity v1
 
 Schema: `backend/app/mqtt/schema/identity-v1.schema.json`  
-Example: `backend/app/mqtt/schema/identity-v1.simulated.json`
+Examples: `backend/app/mqtt/schema/identity-v1.simulated.json` (legacy flat shape),
+`backend/tests/fixtures/mqtt/identity-v1.firmware.json` (verbatim firmware document).
+
+The canonical wire format is the gateway firmware document; the flat document
+below is still accepted for backward compatibility.
+
+### Firmware shape (canonical)
+
+```json
+{
+  "schema_version": 1,
+  "gateway": {
+    "gateway_id": "GW-000001",
+    "mac": "28:84:85:87:db:ec",
+    "hardware_model": "Waveshare ESP32-S3-RS485-CAN",
+    "hardware_revision": "2.2",
+    "firmware_version": "0.3.0-dev",
+    "firmware_commit": "22b37ef"
+  },
+  "bms": {
+    "present": true,
+    "device_type": "bms",
+    "serial": "515015440186P",
+    "protocol": "PYLON_485",
+    "versions_raw": "503136",
+    "sysinfo_raw": null
+  },
+  "measured_at": "2026-11-16T15:35:00Z",
+  "time_quality": "gateway_ntp",
+  "updated_ms": 15938,
+  "generation": 1
+}
+```
+
+The backend normalizes this shape: the root `gateway_id` is derived from the
+topic (and must agree with `gateway.gateway_id` when both are present),
+`bms.serial` maps to the internal `serial_number`, `bms.device_type` to `type`,
+and `bms.{hardware_version, firmware_version, protocol}` map to their internal
+counterparts. Diagnostic extras (`*_source`, `versions_raw`, `sysinfo_raw`,
+`capabilities`, `measured_at`, `time_quality`, `updated_ms`, `generation`) are
+accepted and kept only in `raw_payload`; they are not exposed by the API.
+
+`identity_source` defaults to `gateway_mqtt` when the document does not carry
+one, and `last_seen_at` is taken from the server receive time.
+
+### Legacy flat shape (still accepted)
 
 ```json
 {
@@ -45,7 +90,8 @@ Example: `backend/app/mqtt/schema/identity-v1.simulated.json`
 ### Rules
 
 - `schema_version` must be `1`.
-- `gateway_id` must match the topic segment.
+- A root `gateway_id` or `gateway.gateway_id` must be present; the resolved id
+  must match the topic segment.
 - Missing, `null` or empty fields mean **Unknown**; the firmware must not invent
   hardware/firmware values.
 - The backend preserves previously known values when a later identity message
@@ -55,26 +101,36 @@ Example: `backend/app/mqtt/schema/identity-v1.simulated.json`
   connected BMS serial when known.
 - `last_seen` is optional; if missing, the server receive time is used.
 - `identity_source` is a descriptive string (for example `gateway_boot`,
-  `periodic`, `bms_connected`).
+  `gateway_mqtt`, `periodic`, `bms_connected`).
 
 ## Battery View Command v1
 
-The backend publishes to the existing commands topic:
+The backend publishes to the existing commands topic. The payload follows the
+gateway `command_dispatcher` contract (`type`, `session_id`, `active`,
+optional `lease_ms` / `request_id`); legacy backend fields are kept.
 
 ```json
 {
   "schema_version": 1,
+  "type": "battery_view",
   "command": "battery_view",
   "command_id": "UUID",
+  "request_id": "UUID",
   "gateway_id": "GW-000001",
   "battery_id": 17,
+  "session_id": "7f3c1a2d-...",
   "active": true,
   "viewer_sessions": 1,
+  "lease_ms": 45000,
   "lease_seconds": 45,
   "heartbeat_seconds": 15,
   "sent_at": "2026-11-16T10:00:00Z"
 }
 ```
+
+`session_id` is the presence session that triggered the change; the same
+`session_id` is sent with `active=false` when the last viewer closes.
+`lease_ms` is the lease in milliseconds (the firmware clamps it to 300000 ms).
 
 ### Firmware behavior
 

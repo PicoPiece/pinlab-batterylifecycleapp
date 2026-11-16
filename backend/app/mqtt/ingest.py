@@ -194,7 +194,7 @@ def ingest_identity(
     fields remain NULL and are displayed as Unknown by the Web App.
     """
     try:
-        normalized = validate_identity_payload(payload)
+        normalized = validate_identity_payload(payload, topic_gateway_id=topic_gateway_id)
     except IdentityValidationError as exc:
         raise PayloadRejected(str(exc)) from exc
 
