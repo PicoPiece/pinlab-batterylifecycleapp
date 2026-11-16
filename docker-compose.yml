@@ -37,6 +37,12 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      MQTT_BROKER_HOST: ${MQTT_BROKER_HOST:-pinlab-mqtt-dev-broker-1}
+      MQTT_BROKER_PORT: ${MQTT_BROKER_PORT:-1883}
+      MQTT_TRANSPORT: ${MQTT_TRANSPORT:-tcp}
+      MQTT_COMMAND_CLIENT_ID: ${MQTT_COMMAND_CLIENT_ID:-pinlab-prod-command}
+      MQTT_COMMAND_USERNAME: ${MQTT_COMMAND_USERNAME:-}
+      MQTT_COMMAND_PASSWORD: ${MQTT_COMMAND_PASSWORD:-}
     volumes:
       - pinlab_app_uploads:/data/uploads
     depends_on:
@@ -44,6 +50,7 @@ services:
         condition: service_healthy
     networks:
       - appnet
+      - mqtt
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/v1/health"]
       interval: 15s
@@ -81,3 +88,6 @@ volumes:
 networks:
   appnet:
     name: pinlab-app-network
+  mqtt:
+    external: true
+    name: pinlab-mqtt-dev-net
