@@ -11,6 +11,7 @@ const navItems = [
   { to: "/inspections", key: "nav.inspections" },
   { to: "/warranty", key: "nav.warranty", preview: true },
   { to: "/monitoring", key: "nav.monitoring", preview: true },
+  { to: "/energy", key: "nav.energy" },
   { to: "/users", key: "nav.access", adminOnly: true },
 ];
 
@@ -27,6 +28,7 @@ const pageKeys: Record<string, string> = {
   "/inspections": "nav.inspections",
   "/warranty": "nav.warranty",
   "/monitoring": "nav.monitoring",
+  "/energy": "nav.energy",
   "/users": "nav.access",
 };
 

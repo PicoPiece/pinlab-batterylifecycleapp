@@ -1,0 +1,124 @@
+/* M031 — Cergy Energy module. Uses the existing PinLab tokens only. */
+
+.energy-page { display: flex; flex-direction: column; gap: 18px; }
+.energy-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.energy-head h1 { margin: 2px 0 4px; font-size: 22px; }
+.energy-head-controls { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+
+.energy-site-select { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.energy-site-select select {
+  min-height: 38px; padding: 6px 10px; border-radius: 10px;
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--text);
+}
+
+.energy-pill-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.energy-pill {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 600; letter-spacing: .02em; border: 1px solid transparent;
+}
+.energy-pill-inline { margin-left: 8px; }
+.energy-pill-sim { color: var(--amber); background: var(--amber-soft); border-color: #f3d79a; }
+.energy-pill-ok { color: var(--primary-dark); background: var(--primary-soft); border-color: #bde5df; }
+.energy-pill-warn { color: var(--amber); background: var(--amber-soft); border-color: #f3d79a; }
+.energy-pill-bad { color: var(--red); background: var(--red-soft); border-color: #f6c7c3; }
+.energy-pill-neutral { color: var(--muted); background: var(--surface-2); border-color: var(--line); }
+
+.energy-banner { margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 13px; }
+.energy-banner-warn { background: var(--amber-soft); color: var(--amber); }
+.energy-banner-bad { background: var(--red-soft); color: var(--red); }
+.energy-banner-info { background: var(--blue-soft); color: var(--blue); }
+
+.energy-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.energy-split { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; }
+
+/* ---- energy flow ---- */
+.energy-flow { margin: 0; }
+.energy-flow svg { width: 100%; height: auto; max-height: 320px; display: block; }
+.flow-edge { stroke: var(--line-strong); stroke-width: 3; fill: none; }
+.flow-active { stroke-dasharray: 7 7; animation: energy-dash 1.1s linear infinite; }
+.flow-node rect { fill: var(--surface-2); stroke: var(--line); stroke-width: 1; }
+.flow-pv rect { stroke: #f0c98a; }
+.flow-grid rect { stroke: #b8c8f6; }
+.flow-load rect { stroke: #b8e0da; }
+.flow-battery rect { stroke: #d9c6f5; }
+.flow-active.flow-pv-edge { stroke: var(--amber); }
+.flow-name { font-size: 11px; fill: var(--muted); text-anchor: middle; font-weight: 600; }
+.flow-value { font-size: 14px; fill: var(--text); text-anchor: middle; font-weight: 700; }
+.flow-sub { font-size: 9.5px; fill: var(--muted); text-anchor: middle; }
+.flow-hub { fill: var(--primary); }
+.flow-static-note { color: var(--muted); font-size: 12px; text-align: center; }
+@keyframes energy-dash { to { stroke-dashoffset: -28; } }
+@media (prefers-reduced-motion: reduce) { .flow-active { animation: none; } }
+
+/* ---- tables ---- */
+.energy-table-wrap { overflow-x: auto; }
+.energy-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.energy-table th, .energy-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.energy-table th { color: var(--muted); font-weight: 600; font-size: 12px; }
+.energy-table-action { text-align: right; white-space: nowrap; }
+.energy-row-muted { opacity: .62; }
+
+/* ---- totals / charts ---- */
+.energy-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 0 0 10px; }
+.energy-totals div { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.energy-totals dt { color: var(--muted); font-size: 12px; }
+.energy-totals dd { margin: 4px 0 0; font-weight: 700; }
+.energy-chart-card { min-width: 0; }
+.energy-chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+
+.energy-period-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.energy-period {
+  padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line-strong);
+  background: var(--surface); color: var(--muted); font-size: 13px; cursor: pointer; min-height: 36px;
+}
+.energy-period.is-active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+/* ---- connectivity / config ---- */
+.energy-conn-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.energy-conn-list li { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.energy-conn-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+.energy-conn-list p { margin: 4px 0 0; }
+.energy-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.energy-toggle input { width: 18px; height: 18px; }
+
+.energy-stepper { list-style: none; display: flex; gap: 8px; flex-wrap: wrap; margin: 0; padding: 0; }
+.energy-stepper li { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 13px; background: var(--surface); }
+.energy-stepper li.is-done { border-color: #bde5df; background: var(--primary-soft); color: var(--primary-dark); }
+.energy-step-index { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--surface-2); font-size: 11px; }
+
+.energy-preview-form { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+.energy-preview-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.energy-preview-form select, .energy-preview-form input {
+  min-height: 38px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text);
+}
+.energy-preview-result ul { margin: 8px 0; padding-left: 18px; font-size: 13px; }
+.energy-audit { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.energy-audit li { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+
+/* ---- events ---- */
+.energy-timeline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.energy-event { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--line-strong); border-radius: 12px; padding: 12px 14px; }
+.energy-event-warning { border-left-color: var(--amber); }
+.energy-event-critical { border-left-color: var(--red); }
+.energy-event-info { border-left-color: var(--primary); }
+.energy-event-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.energy-event p { margin: 4px 0 6px; }
+
+/* ---- responsive ---- */
+@media (max-width: 960px) {
+  .energy-split { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .energy-page { gap: 14px; }
+  .energy-head h1 { font-size: 19px; }
+  .energy-head-controls { width: 100%; }
+  .energy-site-select { width: 100%; }
+  .energy-site-select select { width: 100%; }
+  .energy-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .energy-period { flex: 1 1 auto; min-height: 44px; }
+  .energy-flow svg { max-height: none; }
+  .energy-table th:nth-child(6), .energy-table td:nth-child(6) { display: none; }
+  .energy-stepper li { flex: 1 1 45%; justify-content: center; }
+  .energy-preview-form { flex-direction: column; align-items: stretch; }
+  .energy-preview-form select, .energy-preview-form input, .energy-preview-form .btn { width: 100%; min-height: 44px; }
+}

@@ -1,4 +1,15 @@
 import type {
+  AnalyticsResponse,
+  ConfigurationResponse,
+  EnergyDevice,
+  EnergyEvent,
+  EnergySite,
+  InverterDetail,
+  OverviewResponse,
+  Period,
+  PreviewResponse,
+} from "./energy/types";
+import type {
   AccessInfo,
   AdminPasswordResetResponse,
   Attachment,
@@ -131,6 +142,22 @@ export const api = {
   },
   telemetryEvidence: (batteryId: number, range: TelemetryRange, signal?: AbortSignal) =>
     request<DiagnosticEvidence>(`/batteries/${batteryId}/telemetry/evidence?range=${range}`, { signal }),
+  energySites: () => request<EnergySite[]>("/energy/sites"),
+  energyOverview: (siteId: string, quality?: string) =>
+    request<OverviewResponse>(`/energy/sites/${siteId}/overview${quality ? `?quality=${quality}` : ""}`),
+  energyAnalytics: (siteId: string, period: Period) =>
+    request<AnalyticsResponse>(`/energy/sites/${siteId}/analytics?period=${period}`),
+  energyDevices: () => request<EnergyDevice[]>("/energy/devices"),
+  energyInverter: (deviceId: string) => request<InverterDetail>(`/energy/inverters/${deviceId}`),
+  energyEvents: (deviceId: string) =>
+    request<{ simulated: boolean; events: EnergyEvent[] }>(`/energy/inverters/${deviceId}/events`),
+  energyConfiguration: (deviceId: string) =>
+    request<ConfigurationResponse>(`/energy/inverters/${deviceId}/configuration`),
+  energyPreview: (deviceId: string, changes: Record<string, string>) =>
+    request<PreviewResponse>(`/energy/inverters/${deviceId}/configuration/preview`, {
+      method: "POST",
+      body: JSON.stringify({ changes }),
+    }),
   deviceIdentity: (batteryId: number, signal?: AbortSignal) =>
     request<DeviceIdentity>(`/batteries/${batteryId}/device-identity`, { signal }),
   setBatteryPresence: (

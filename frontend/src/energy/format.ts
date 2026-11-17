@@ -1,0 +1,19 @@
+/** Format an ISO timestamp in a specific IANA timezone (site-local time). */
+export function formatInZone(iso: string | null | undefined, timeZone: string | undefined): string {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  try {
+    return date.toLocaleString(undefined, {
+      timeZone: timeZone || undefined,
+      year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit",
+    });
+  } catch {
+    return date.toLocaleString();
+  }
+}
+
+export function zoneLabel(timeZone: string | undefined): string {
+  return timeZone ? ` (${timeZone})` : "";
+}

@@ -10,6 +10,7 @@ import "./styles.css";
 import "./agency.css";
 import "./telemetry.css";
 import "./mobile.css";
+import "./energy/energy.css";
 
 const Router = Capacitor.isNativePlatform() ? HashRouter : BrowserRouter;
 

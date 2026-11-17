@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from app.config import settings
+from app.energy import router as energy
 from app.routers import (
     assignments,
     attachments,
@@ -101,6 +102,7 @@ app.include_router(lifecycle.router, prefix="/api/v1")
 app.include_router(attachments.router, prefix="/api/v1")
 app.include_router(dashboard.router, prefix="/api/v1")
 app.include_router(integrations.router, prefix="/api/v1")
+app.include_router(energy.router, prefix="/api/v1")
 
 
 @app.get("/", include_in_schema=False)

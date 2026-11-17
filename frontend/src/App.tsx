@@ -11,6 +11,12 @@ import { InspectionDetailPage } from "./pages/InspectionDetailPage";
 import { InspectionsPage } from "./pages/InspectionsPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MonitoringPage } from "./pages/MonitoringPage";
+import { EnergyOverviewPage } from "./energy/pages/EnergyOverviewPage";
+import { EnergyAnalyticsPage } from "./energy/pages/EnergyAnalyticsPage";
+import { EnergyDevicesPage } from "./energy/pages/EnergyDevicesPage";
+import { InverterDetailPage } from "./energy/pages/InverterDetailPage";
+import { EnergyConfigurationPage } from "./energy/pages/EnergyConfigurationPage";
+import { EnergyEventsPage } from "./energy/pages/EnergyEventsPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { UsersPage } from "./pages/UsersPage";
 import { WarrantyPage } from "./pages/WarrantyPage";
@@ -39,6 +45,12 @@ export default function App() {
         <Route path="/inspections/:id" element={<InspectionDetailPage />} />
         <Route path="/warranty" element={<WarrantyPage />} />
         <Route path="/monitoring" element={<MonitoringPage />} />
+        <Route path="/energy" element={<EnergyOverviewPage />} />
+        <Route path="/energy/analytics" element={<EnergyAnalyticsPage />} />
+        <Route path="/energy/devices" element={<EnergyDevicesPage />} />
+        <Route path="/energy/devices/:id" element={<InverterDetailPage />} />
+        <Route path="/energy/configuration" element={<EnergyConfigurationPage />} />
+        <Route path="/energy/events" element={<EnergyEventsPage />} />
         <Route path="/users" element={<RequireAccess><UsersPage /></RequireAccess>} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

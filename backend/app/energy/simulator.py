@@ -1,0 +1,323 @@
+"""Deterministic inverter simulator behind the real telemetry contract.
+
+Nothing here writes to the database. The simulator is the development/demo adapter;
+a future CAN/RS485/BLE adapter must produce the same ``InverterTelemetryV1`` shape
+and flip ``source`` to CAN / RS485 / BLE.
+"""
+
+from __future__ import annotations
+
+import math
+import random
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from functools import lru_cache
+from zoneinfo import ZoneInfo
+
+from .contract import (
+    CONTRACT_VERSION,
+    AnalyticsResponse,
+    ConnectivityState,
+    EnergyTotals,
+    InverterTelemetryV1,
+    OperatingMode,
+    SeriesPoint,
+    TelemetryQuality,
+    TelemetrySource,
+    integrate_kwh,
+)
+
+GATEWAY_ID = "GW-000001"
+
+
+@dataclass(frozen=True)
+class Site:
+    id: str
+    name: str
+    location: str
+    timezone: str
+    capacity_kwp: float
+
+
+@dataclass(frozen=True)
+class Inverter:
+    id: str
+    site_id: str
+    display_name: str
+    vendor: str
+    model: str
+    serial: str
+    rated_kw: float
+
+
+SITES: tuple[Site, ...] = (
+    Site("site-cergy", "Cergy Energy", "Cergy, France", "Europe/Paris", 6.0),
+    Site("site-hanoi", "PinLab Hanoi Lab", "Hanoi, Vietnam", "Asia/Ho_Chi_Minh", 3.2),
+)
+
+INVERTERS: tuple[Inverter, ...] = (
+    Inverter(
+        id="inv-cergy-01",
+        site_id="site-cergy",
+        display_name="Cergy Inverter",
+        vendor="Deye",
+        model="SUN-5K-SG03LP1-EU",
+        serial="SIM-DEYE-0001",
+        rated_kw=5.0,
+    ),
+    Inverter(
+        id="inv-hanoi-01",
+        site_id="site-hanoi",
+        display_name="Hanoi Lab Inverter",
+        vendor="Solis",
+        model="S6-GR1P3K",
+        serial="SIM-SOLIS-0001",
+        rated_kw=3.0,
+    ),
+)
+
+#: Fine sampling step used for energy integration (accurate daily cycles).
+FINE_STEP: dict[str, timedelta] = {
+    "day": timedelta(minutes=5),
+    "month": timedelta(minutes=30),
+    "year": timedelta(hours=3),
+    "lifetime": timedelta(hours=3),
+}
+
+#: Display step of the returned series (bucket size).
+DISPLAY_STEP: dict[str, tuple[str, timedelta]] = {
+    "day": ("5m", timedelta(minutes=5)),
+    "month": ("1h", timedelta(hours=1)),
+    "year": ("1d", timedelta(days=1)),
+    "lifetime": ("1w", timedelta(days=7)),
+}
+
+PERIOD_SPAN: dict[str, timedelta] = {
+    "day": timedelta(days=1),
+    "month": timedelta(days=30),
+    "year": timedelta(days=365),
+    "lifetime": timedelta(days=365 * 3),
+}
+
+
+def _site(site_id: str) -> Site:
+    for site in SITES:
+        if site.id == site_id:
+            return site
+    raise KeyError(site_id)
+
+
+def _inverter(device_id: str) -> Inverter:
+    for inv in INVERTERS:
+        if inv.id == device_id:
+            return inv
+    raise KeyError(device_id)
+
+
+def _solar_shape(hour: float) -> float:
+    """Normalized PV production curve, zero outside daylight."""
+    if hour <= 6 or hour >= 20:
+        return 0.0
+    return max(0.0, math.sin(math.pi * (hour - 6) / 14.0)) ** 1.4
+
+
+def _load_shape(hour: float) -> float:
+    """Two-peak household/office load shape (0.15 … 1.0)."""
+    morning = math.exp(-((hour - 7.5) ** 2) / 4.0)
+    evening = math.exp(-((hour - 19.0) ** 2) / 6.0)
+    base = 0.18 + 0.10 * math.sin(hour / 24.0 * 2 * math.pi)
+    return min(1.0, base + 0.55 * morning + 0.7 * evening)
+
+
+def sample_at(inverter: Inverter, site: Site, when: datetime, *, quality: TelemetryQuality = TelemetryQuality.VALID) -> InverterTelemetryV1:
+    """Deterministic sample for a given instant (same input → same output)."""
+    # The daily solar/load curves follow the *site* local time, not UTC.
+    local = when.astimezone(ZoneInfo(site.timezone))
+    hour = local.hour + local.minute / 60.0
+    rng = random.Random(f"{inverter.id}:{when.strftime('%Y%m%d%H%M')}")
+
+    pv = round(site.capacity_kwp * _solar_shape(hour) * (0.82 + 0.16 * rng.random()), 3)
+    load = round((0.40 + 2.80 * _load_shape(hour)) * (0.85 + 0.25 * rng.random()), 3)
+
+    # Battery absorbs surplus PV first, then covers the deficit, within limits.
+    surplus = pv - load
+    if surplus >= 0:
+        charge = min(surplus, 3.0)
+        battery = round(charge, 3)
+        grid = round(surplus - charge, 3)          # export when positive charge < surplus
+        grid = -grid if grid > 0 else 0.0
+    else:
+        deficit = -surplus
+        discharge = -min(deficit, 2.0)
+        battery = round(discharge, 3)
+        grid = round(deficit + discharge, 3)       # import what the battery cannot cover
+
+    soc_base = 45 + 35 * _solar_shape(hour) + 5 * math.sin(hour / 24.0 * 2 * math.pi)
+    soc = round(min(98.0, max(12.0, soc_base + 3 * (rng.random() - 0.5))), 1)
+
+    if pv > load + 0.2:
+        mode = OperatingMode.CHARGE if battery > 0.1 else OperatingMode.SELF_USE
+    elif load > pv + 0.2:
+        mode = OperatingMode.DISCHARGE if battery < -0.1 else OperatingMode.SELF_USE
+    else:
+        mode = OperatingMode.IDLE
+
+    received = when + timedelta(seconds=4)
+    stale = quality is TelemetryQuality.STALE
+    return InverterTelemetryV1(
+        contract_version=CONTRACT_VERSION,
+        site_id=site.id,
+        device_id=inverter.id,
+        gateway_id=GATEWAY_ID,
+        vendor=inverter.vendor,
+        model=inverter.model,
+        serial=inverter.serial,
+        source=TelemetrySource.SIMULATED,
+        quality=quality,
+        measured_at=when,
+        received_at=received,
+        pv_power_kw=round(pv, 3),
+        load_power_kw=round(load, 3),
+        battery_power_kw=round(battery, 3),
+        battery_soc_pct=soc,
+        grid_power_kw=round(grid, 3),
+        operating_mode=mode,
+        alarms=[] if not stale else ["INVERTER_COMM_TIMEOUT"],
+        connectivity=ConnectivityState(
+            can=False, ble=False, rs485=False, gateway=not stale
+        ),
+    )
+
+
+def latest_sample(device_id: str, *, now: datetime | None = None, quality: TelemetryQuality = TelemetryQuality.VALID) -> InverterTelemetryV1:
+    inv = _inverter(device_id)
+    when = (now or datetime.now(timezone.utc)).replace(second=0, microsecond=0)
+    return sample_at(inv, _site(inv.site_id), when, quality=quality)
+
+
+def _fine_samples(device_id: str, period: str, now: datetime) -> list[tuple[datetime, InverterTelemetryV1]]:
+    """Samples used for energy integration — fine enough to cover the day cycle."""
+    inv = _inverter(device_id)
+    site = _site(inv.site_id)
+    step = FINE_STEP[period]
+    span = PERIOD_SPAN[period]
+    start = (now - span).replace(second=0, microsecond=0)
+    points: list[tuple[datetime, InverterTelemetryV1]] = []
+    t = start
+    while t <= now:
+        points.append((t, sample_at(inv, site, t)))
+        t += step
+    return points
+
+
+def _series(device_id: str, period: str, now: datetime) -> tuple[list[tuple[datetime, InverterTelemetryV1]], str]:
+    """Down-sample fine samples to the display bucket, keeping totals accurate."""
+    fine = _fine_samples(device_id, period, now)
+    resolution, step = DISPLAY_STEP[period]
+    stride = max(1, int(step.total_seconds() // FINE_STEP[period].total_seconds()))
+    display = fine[::stride]
+    if fine and display and display[-1][0] != fine[-1][0]:
+        display.append(fine[-1])
+    return display, resolution
+
+
+@lru_cache(maxsize=64)
+def _analytics_cached(device_id: str, period: str, now: datetime) -> AnalyticsResponse:
+    return _analytics_uncached(device_id, period, now)
+
+
+def analytics(device_id: str, period: str, *, now: datetime | None = None) -> AnalyticsResponse:
+    now = (now or datetime.now(timezone.utc)).replace(second=0, microsecond=0)
+    bucket = now.replace(minute=now.minute - now.minute % 5)
+    return _analytics_cached(device_id, period, bucket)
+
+
+def _analytics_uncached(device_id: str, period: str, now: datetime) -> AnalyticsResponse:
+    display, resolution = _series(device_id, period, now)
+    fine = _fine_samples(device_id, period, now)
+
+    pv = [(t, s.pv_power_kw) for t, s in fine]
+    load = [(t, s.load_power_kw) for t, s in fine]
+    grid = [(t, s.grid_power_kw) for t, s in fine]
+    batt = [(t, s.battery_power_kw) for t, s in fine]
+
+    totals = EnergyTotals(
+        production_kwh=integrate_kwh(pv),
+        consumption_kwh=integrate_kwh(load),
+        grid_import_kwh=integrate_kwh([(t, max(0.0, v)) for t, v in grid]),
+        grid_export_kwh=integrate_kwh([(t, max(0.0, -v)) for t, v in grid]),
+        battery_charge_kwh=integrate_kwh([(t, max(0.0, v)) for t, v in batt]),
+        battery_discharge_kwh=integrate_kwh([(t, max(0.0, -v)) for t, v in batt]),
+    )
+
+    return AnalyticsResponse(
+        site_id=_inverter(device_id).site_id,
+        period=period,
+        source=TelemetrySource.SIMULATED,
+        simulated=True,
+        site_timezone=_inverter(device_id).site_id and _site(_inverter(device_id).site_id).timezone or "UTC",
+        resolution=resolution,
+        totals=totals,
+        series=[
+            SeriesPoint(
+                t=t,
+                pv_power_kw=s.pv_power_kw,
+                load_power_kw=s.load_power_kw,
+                battery_power_kw=s.battery_power_kw,
+                battery_soc_pct=s.battery_soc_pct,
+                grid_power_kw=s.grid_power_kw,
+            )
+            for t, s in display
+        ],
+    )
+
+
+def today_totals(device_id: str, *, now: datetime | None = None) -> EnergyTotals:
+    return analytics(device_id, "day", now=now).totals
+
+
+def events(device_id: str, *, now: datetime | None = None) -> list[dict]:
+    """Fixture events — clearly simulated, never mixed with real alarm history."""
+    now = (now or datetime.now(timezone.utc)).replace(microsecond=0)
+    return [
+        {
+            "id": "evt-001",
+            "device_id": device_id,
+            "kind": "gateway",
+            "severity": "info",
+            "source": "SIMULATED",
+            "title": "Gateway reconnect",
+            "detail": "Gateway link re-established after 5 s drop (simulated)",
+            "at": (now - timedelta(minutes=42)).isoformat(),
+        },
+        {
+            "id": "evt-002",
+            "device_id": device_id,
+            "kind": "alarm",
+            "severity": "warning",
+            "source": "SIMULATED",
+            "title": "Grid voltage high",
+            "detail": "Grid voltage above 253 V for 90 s (simulated)",
+            "at": (now - timedelta(hours=3, minutes=12)).isoformat(),
+        },
+        {
+            "id": "evt-003",
+            "device_id": device_id,
+            "kind": "configuration",
+            "severity": "info",
+            "source": "SIMULATED",
+            "title": "Dry-run completed",
+            "detail": "Configuration preview for grid code — no write performed",
+            "at": (now - timedelta(hours=6)).isoformat(),
+        },
+        {
+            "id": "evt-004",
+            "device_id": device_id,
+            "kind": "fault",
+            "severity": "critical",
+            "source": "SIMULATED",
+            "title": "Battery over-temperature (cleared)",
+            "detail": "Simulated fault, cleared after 4 minutes",
+            "at": (now - timedelta(days=1, hours=2)).isoformat(),
+        },
+    ]
