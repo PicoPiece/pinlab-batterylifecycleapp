@@ -668,7 +668,7 @@ const en: Dictionary = {
   "nav.inspections": "Inspections",
   "nav.warranty": "Warranty",
   "nav.monitoring": "Monitoring",
-  "nav.energy": "Năng lượng",
+  "nav.energy": "Energy",
   "nav.access": "Access & roles",
   "nav.logout": "Sign out",
   "nav.dataMode": "DATA MODE",

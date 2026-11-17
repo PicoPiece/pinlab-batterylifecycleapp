@@ -3,7 +3,8 @@ import { Link, useParams } from "react-router-dom";
 import { api } from "../../api";
 import { ErrorState, Loading } from "../../components/States";
 import { formatDateTime } from "../../format";
-import { EnergyFlow } from "../components/EnergyFlow";
+import { EnergyScene } from "../components/EnergyScene";
+import { useIsDesktop, usePrefersReducedMotion } from "../hooks";
 import { QualityPill, SimulatedPill } from "../components/Pills";
 import { useEnergyLabels } from "../labels";
 import type { InverterDetail } from "../types";
@@ -15,6 +16,8 @@ export function InverterDetailPage() {
   const [engineering, setEngineering] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const desktop = useIsDesktop();
+  const reducedMotion = usePrefersReducedMotion();
 
   useEffect(() => {
     let active = true;
@@ -55,7 +58,7 @@ export function InverterDetailPage() {
         <span className="muted small">{L.gateway}: {t.gateway_id ?? "—"}</span>
       </div>
 
-      <EnergyFlow telemetry={t} labels={L} />
+      <EnergyScene telemetry={t} labels={L} variant={desktop ? "desktop" : "mobile"} motion={!reducedMotion} />
 
       <div className="energy-split">
         <div className="energy-surface">

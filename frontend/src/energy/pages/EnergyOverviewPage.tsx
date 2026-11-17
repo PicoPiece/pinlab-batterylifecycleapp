@@ -2,36 +2,20 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
 import { ErrorState, Loading } from "../../components/States";
-import { EnergyFlow } from "../components/EnergyFlow";
+import { EnergyScene } from "../components/EnergyScene";
 import { SimulatedPill } from "../components/Pills";
 import { SiteSelector } from "../components/SiteSelector";
-import { formatInZone, zoneLabel } from "../format";
+import { formatTimeInZone, zoneLabel } from "../format";
+import { useIsDesktop, usePrefersReducedMotion } from "../hooks";
 import { useEnergyLabels } from "../labels";
 import type { EnergyQuality, EnergySite, OverviewResponse } from "../types";
 
 const QUALITY_OPTIONS: EnergyQuality[] = ["VALID", "STALE", "UNAVAILABLE"];
 
-function SocRing({ value }: { value: number }) {
-  const r = 46;
-  const c = 2 * Math.PI * r;
-  const pct = Math.max(0, Math.min(100, value));
-  return (
-    <svg viewBox="0 0 120 120" className="soc-ring" role="img" aria-label={`SOC ${pct}%`}>
-      <circle cx="60" cy="60" r={r} className="soc-ring-track" />
-      <circle
-        cx="60" cy="60" r={r}
-        className="soc-ring-fill"
-        strokeDasharray={`${(c * pct) / 100} ${c}`}
-        transform="rotate(-90 60 60)"
-      />
-      <text x="60" y="58" className="soc-ring-value">{pct.toFixed(0)}<tspan className="soc-ring-unit">%</tspan></text>
-      <text x="60" y="78" className="soc-ring-label">SOC</text>
-    </svg>
-  );
-}
-
 export function EnergyOverviewPage() {
   const L = useEnergyLabels();
+  const desktop = useIsDesktop();
+  const reducedMotion = usePrefersReducedMotion();
   const [sites, setSites] = useState<EnergySite[]>([]);
   const [siteId, setSiteId] = useState("");
   const [quality, setQuality] = useState<EnergyQuality>("VALID");
@@ -65,27 +49,153 @@ export function EnergyOverviewPage() {
 
   const t = data?.telemetry;
   const totals = data?.today;
-  const modeLabel = useMemo(() => (t ? t.operating_mode.replace("_", " ") : "—"), [t]);
+
+  const modeLabel = useMemo(() => {
+    if (!t) return "";
+    if (t.quality === "UNAVAILABLE") return "—";
+    return {
+      self_use: L.modeSelfUse,
+      backup: L.modeBackup,
+      charge: L.modeCharge,
+      discharge: L.modeDischarge,
+      idle: L.modeIdle,
+      fault: L.modeFault,
+    }[t.operating_mode] ?? t.operating_mode;
+  }, [t, L]);
+
+  // Plain-language summary of what is happening right now, derived from telemetry.
+  const flowSummary = useMemo(() => {
+    if (!t) return "";
+    if (t.quality === "UNAVAILABLE") return L.unavailableBanner;
+    const parts: string[] = [];
+    if (t.battery_power_kw > 0.5) parts.push(`${L.charge} ${t.battery_power_kw.toFixed(1)} kW`);
+    if (t.battery_power_kw < -0.5) parts.push(`${L.discharge} ${Math.abs(t.battery_power_kw).toFixed(1)} kW`);
+    if (t.grid_power_kw < -0.5) parts.push(`${L.exportLabel} ${Math.abs(t.grid_power_kw).toFixed(1)} kW`);
+    if (t.grid_power_kw > 0.5) parts.push(`${L.importLabel} ${t.grid_power_kw.toFixed(1)} kW`);
+    if (parts.length === 0) parts.push(`${L.pv} ${t.pv_power_kw.toFixed(1)} kW`);
+    return parts.join(" · ");
+  }, [t, L]);
 
   if (error) return <ErrorState message={error} />;
   if (loading && !data) return <Loading label={L.loading} />;
   if (!data || !t) return <ErrorState message={L.errorTitle} />;
 
-  return (
-    <section className="energy-page">
-      <header className="energy-head">
-        <div>
-          <span className="eyebrow">{L.title}</span>
-          <h1>{data.site.name}</h1>
-          <p className="muted">{L.subtitle} · {data.site.capacity_kwp.toFixed(0)} kWp · {data.site.location}</p>
+  const alarms = t.alarms ?? [];
+  const todayCard = (
+    <div className="scene-card-panel today-panel">
+      <div className="panel-head">
+        <span className="panel-kicker">{L.todayTitle}</span>
+        <Link className="panel-link" to="/energy/analytics">{L.viewAnalytics} ›</Link>
+      </div>
+      <div className="today-split">
+        <div className="today-metric">
+          <span className="today-dot today-dot-pv" aria-hidden="true" />
+          <span className="today-metric-body">
+            <strong>{(totals?.production_kwh ?? 0).toFixed(2)} <i>kWh</i></strong>
+            <span className="today-caption">{L.produced}</span>
+          </span>
         </div>
-        <div className="energy-head-controls">
-          <SiteSelector sites={sites} value={siteId} onChange={setSiteId} label={L.site} />
+        <div className="today-metric">
+          <span className="today-dot today-dot-load" aria-hidden="true" />
+          <span className="today-metric-body">
+            <strong>{(totals?.consumption_kwh ?? 0).toFixed(2)} <i>kWh</i></strong>
+            <span className="today-caption">{L.consumed}</span>
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+
+  const modeCard = (
+    <div className="scene-card-panel">
+      <span className="panel-kicker">{L.statusTitle}</span>
+      <strong className={`mode-value ${t.operating_mode === "fault" && t.quality !== "UNAVAILABLE" ? "is-fault" : ""}${t.quality === "UNAVAILABLE" ? " is-muted" : ""}`}>{modeLabel}</strong>
+      <span className="mode-caption">{flowSummary}</span>
+    </div>
+  );
+
+  const alarmCard = (
+    <div className="scene-card-panel">
+      <div className="panel-head">
+        <span className="panel-kicker">{L.alarmSummary}</span>
+        <Link className="panel-link" to="/energy/events">›</Link>
+      </div>
+      {alarms.length === 0 ? (
+        <span className="mode-caption">{L.noAlarms}</span>
+      ) : (
+        <ul className="alarm-list">
+          {alarms.slice(0, 2).map((alarm) => (
+            <li key={alarm}><span className="alarm-dot" aria-hidden="true" />{alarm}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+
+  return (
+    <section className="energy-page energy-scene-page">
+      <header className="scene-head">
+        <span className="scene-eyebrow">Cergy Energy</span>
+        <div className="scene-head-main">
+          <div className="scene-head-title">
+            <h1>{data.site.name}</h1>
+            <p className="scene-head-sub">
+              {data.site.capacity_kwp.toFixed(0)} kWp · {data.site.location} · {formatTimeInZone(t.measured_at, data.site.timezone)}
+            </p>
+          </div>
+          <div className="scene-head-actions">
+            <SiteSelector sites={sites} value={siteId} onChange={setSiteId} label={L.site} compact />
+            <SimulatedPill labels={L} />
+          </div>
         </div>
       </header>
 
-      <div className="energy-pill-row">
-        <SimulatedPill labels={L} />
+      {t.quality === "STALE" ? <p className="energy-banner energy-banner-warn">{L.staleBanner}</p> : null}
+      {t.quality === "UNAVAILABLE" ? <p className="energy-banner energy-banner-bad">{L.unavailableBanner}</p> : null}
+
+      <div className="scene-layout">
+        <div className="scene-hero">
+          <EnergyScene
+            telemetry={t}
+            labels={L}
+            variant={desktop ? "desktop" : "mobile"}
+            motion={!reducedMotion}
+          />
+        </div>
+        <aside className="scene-side">
+          {modeCard}
+          {alarmCard}
+          {todayCard}
+        </aside>
+      </div>
+
+      <section className="scene-card-panel scene-analytics">
+        <div className="panel-head">
+          <span className="panel-kicker">{L.analytics}</span>
+          <Link className="panel-link" to="/energy/analytics">{L.viewAnalytics} ›</Link>
+        </div>
+        <div className="scene-analytics-grid">
+          {[
+            { key: L.gridImport, value: totals?.grid_import_kwh ?? 0, dot: "var(--ef-grid)" },
+            { key: L.gridExport, value: totals?.grid_export_kwh ?? 0, dot: "var(--ef-grid)" },
+            { key: L.batteryCharge, value: totals?.battery_charge_kwh ?? 0, dot: "var(--ef-battery)" },
+            { key: L.batteryDischarge, value: totals?.battery_discharge_kwh ?? 0, dot: "var(--ef-battery)" },
+          ].map((row) => (
+            <div className="scene-analytics-item" key={row.key}>
+              <span className="today-dot" style={{ background: `radial-gradient(circle, ${row.dot} 0 3.2px, #eef2f7 3.2px 100%)` }} aria-hidden="true" />
+              <span className="scene-analytics-body">
+                <strong>{row.value.toFixed(2)} <i>kWh</i></strong>
+                <span className="today-caption">{row.key}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <div className="scene-foot">
+        <span className="muted small">
+          {L.source}: {t.source} · {t.contract_version}
+        </span>
         <label className="energy-inline-select">
           <span>{L.quality}</span>
           <select
@@ -98,80 +208,8 @@ export function EnergyOverviewPage() {
             ))}
           </select>
         </label>
-        <span className="muted small">
-          {L.lastUpdate} {formatInZone(t.measured_at, data.site.timezone)}{zoneLabel(data.site.timezone)}
-        </span>
-      </div>
-
-      {t.quality === "STALE" ? <p className="energy-banner energy-banner-warn">{L.staleBanner}</p> : null}
-      {t.quality === "UNAVAILABLE" ? <p className="energy-banner energy-banner-bad">{L.unavailableBanner}</p> : null}
-
-      <EnergyFlow telemetry={t} labels={L} capacityLabel={`${data.site.capacity_kwp.toFixed(0)} kWp`} />
-
-      <div className="energy-section">
-        <div className="energy-section-head">
-          <h2>{L.breakdown}</h2>
-          <span className="muted">{L.productionToday} · {L.consumptionToday}</span>
-        </div>
-        <div className="energy-today">
-          <div className="today-card today-pv">
-            <span className="today-label">{L.productionToday}</span>
-            <span className="today-value">{(totals?.production_kwh ?? 0).toFixed(1)}<small>kWh</small></span>
-          </div>
-          <div className="today-card today-load">
-            <span className="today-label">{L.consumptionToday}</span>
-            <span className="today-value">{(totals?.consumption_kwh ?? 0).toFixed(1)}<small>kWh</small></span>
-          </div>
-          <div className="today-card today-batt">
-            <span className="today-label">{L.batteryCharge}</span>
-            <span className="today-value">{(totals?.battery_charge_kwh ?? 0).toFixed(1)}<small>kWh</small></span>
-            <span className="today-sub">{L.batteryDischarge} · {(totals?.battery_discharge_kwh ?? 0).toFixed(1)} kWh</span>
-          </div>
-          <div className="today-card today-grid">
-            <span className="today-label">{L.gridImport}</span>
-            <span className="today-value">{(totals?.grid_import_kwh ?? 0).toFixed(1)}<small>kWh</small></span>
-            <span className="today-sub">{L.gridExport} · {(totals?.grid_export_kwh ?? 0).toFixed(1)} kWh</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="energy-chart-grid">
-        <div className="energy-surface">
-          <div className="card-head"><h3>{L.battery}</h3>
-            <span className="muted small">{L.operatingMode}: <strong>{modeLabel}</strong></span></div>
-          <div className="soc-panel">
-            <SocRing value={t.battery_soc_pct} />
-            <div className="soc-meta">
-              <div><span className="strip-label">{L.battery}</span><span className="strip-value">
-                {Math.abs(t.battery_power_kw).toFixed(1)}<small>kW</small></span></div>
-              <div><span className="strip-label">{L.power}</span><span className="strip-sub">
-                {t.battery_power_kw >= 0 ? L.charge : L.discharge}</span></div>
-            </div>
-          </div>
-        </div>
-
-        <div className="energy-surface">
-          <div className="card-head"><h3>{L.device}</h3></div>
-          <ul className="energy-conn-list">
-            <li>
-              <div><strong>{data.device_id}</strong>
-                <p className="muted small">{data.site.name} · {L.inverter}</p></div>
-              <Link className="link" to={`/energy/devices/${t.device_id}`}>{L.openDetail}</Link>
-            </li>
-            <li>
-              <div><strong>{L.source}</strong>
-                <p className="muted small">{t.source} · {t.contract_version}</p></div>
-              <span className={`energy-pill ${t.quality === "VALID" ? "energy-pill-ok" : "energy-pill-warn"}`}>
-                {t.quality}
-              </span>
-            </li>
-            <li>
-              <div><strong>{L.gateway}</strong>
-                <p className="muted small">{t.gateway_id ?? "—"}</p></div>
-              <span className="energy-pill energy-pill-neutral">{t.connectivity.gateway ? "linked" : "no link"}</span>
-            </li>
-          </ul>
-        </div>
+        <span className="muted small">{L.backupNotMetered}</span>
+        <Link className="panel-link" to={`/energy/devices/${t.device_id}`}>{L.openDetail} ›</Link>
       </div>
     </section>
   );

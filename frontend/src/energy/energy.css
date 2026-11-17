@@ -59,87 +59,6 @@
 .energy-banner-bad { background: #fee4e2; color: #b42318; }
 .energy-banner-info { background: #eff6ff; color: #1d4ed8; }
 
-/* ---------- hero: energy flow ---------- */
-.ef {
-  margin: 0;
-  position: relative;
-  border-radius: 24px;
-  background:
-    radial-gradient(120% 90% at 50% 0%, rgba(15, 118, 110, 0.07), transparent 60%),
-    linear-gradient(180deg, #ffffff 0%, #f8fbfd 100%);
-  border: 1px solid var(--ef-hair);
-  box-shadow: var(--ef-shadow-lg);
-  padding: 10px 8px 4px;
-  overflow: hidden;
-}
-.ef::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(60% 40% at 50% 48%, rgba(13, 148, 136, 0.08), transparent 70%);
-}
-.ef-svg { width: 100%; height: auto; display: block; position: relative; z-index: 1; }
-
-.ef-node rect {
-  fill: var(--surface);
-  stroke: var(--ef-hair);
-  stroke-width: 1.4;
-  filter: drop-shadow(0 8px 20px rgba(15, 23, 42, .05));
-}
-.ef-node-pv rect { stroke: rgba(245, 158, 11, .35); }
-.ef-node-grid rect { stroke: rgba(59, 130, 246, .32); }
-.ef-node-load rect { stroke: rgba(13, 148, 136, .32); }
-.ef-node-battery rect { stroke: rgba(139, 92, 246, .32); }
-
-.ef-node-label { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; fill: var(--ef-soft); font-weight: 700; }
-.ef-node-value { font-size: 27px; font-weight: 700; fill: var(--ef-ink); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-.ef-unit { font-size: 13px; font-weight: 600; fill: var(--ef-soft); letter-spacing: 0; }
-.ef-node-sub { font-size: 10px; letter-spacing: .11em; text-transform: uppercase; fill: var(--ef-soft); text-anchor: start; font-weight: 700; }
-
-.ef-icon { fill: none; stroke: var(--ef-soft); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.ef-node-pv .ef-icon { stroke: var(--ef-pv); }
-.ef-node-grid .ef-icon { stroke: var(--ef-grid); }
-.ef-node-load .ef-icon { stroke: var(--ef-load); }
-.ef-node-battery .ef-icon { stroke: var(--ef-battery); }
-
-.ef-hub-ring { fill: rgba(13, 148, 136, .07); stroke: rgba(13, 148, 136, .18); stroke-width: 1.5; }
-.ef-hub-core { fill: url(#ef-hub-grad); }
-.ef-hub-core { fill: #0f766e; }
-.ef-hub .ef-icon { stroke: #ffffff; opacity: .95; }
-.ef-hub-label { font-size: 10px; letter-spacing: .18em; fill: rgba(255, 255, 255, .8); text-anchor: middle; font-weight: 700; }
-.ef-hub-sub { font-size: 12px; fill: #ffffff; text-anchor: middle; font-weight: 700; }
-
-.ef-path { fill: none; stroke-width: 6; stroke-linecap: round; opacity: .18; transition: opacity .35s ease; }
-.ef-edge.is-live .ef-path { opacity: 1; }
-.ef-pulse {
-  fill: none; stroke: #ffffff; stroke-width: 2.2; stroke-linecap: round;
-  stroke-dasharray: 7 18; opacity: 0; pointer-events: none;
-}
-.ef-edge.is-live .ef-pulse { opacity: .72; animation: ef-flow 1.35s linear infinite; }
-@keyframes ef-flow { to { stroke-dashoffset: -25; } }
-@media (prefers-reduced-motion: reduce) {
-  .ef-edge.is-live .ef-pulse { animation: none; opacity: 0; }
-}
-
-/* mobile flow list */
-.ef-mobile { display: none; list-style: none; margin: 0; padding: 4px 6px 10px; gap: 8px; flex-direction: column; }
-.efm-row {
-  display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 12px;
-  padding: 12px 14px; border-radius: 16px; background: var(--surface);
-  border: 1px solid var(--ef-hair); box-shadow: var(--ef-shadow-sm); position: relative;
-}
-.efm-row.is-live::before {
-  content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 3px;
-  background: currentColor; opacity: .9;
-}
-.efm-pv { color: var(--ef-pv); } .efm-grid { color: var(--ef-grid); }
-.efm-load { color: var(--ef-load); } .efm-battery { color: var(--ef-battery); }
-.efm-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: color-mix(in srgb, currentColor 10%, white); }
-.efm-icon svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.efm-body { display: flex; flex-direction: column; gap: 2px; }
-.efm-label { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--ef-soft); font-weight: 700; }
-.efm-value { font-size: 22px; font-weight: 700; color: var(--ef-ink); font-variant-numeric: tabular-nums; }
-.efm-value i { font-size: 12px; font-style: normal; color: var(--ef-soft); font-weight: 600; }
-.efm-sub { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--ef-soft); font-weight: 700; }
-
 /* ---------- metric strip under the hero ---------- */
 .energy-strip {
   display: flex; align-items: stretch; gap: 0; flex-wrap: wrap;
@@ -386,4 +305,156 @@ a.device-card:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(
 @media (max-width: 700px) {
   .bd-stack-row { grid-template-columns: 84px 1fr 76px; gap: 10px; }
   .energy-breakdown-card .energy-legend { margin-left: 0; }
+}
+
+/* ============================================================
+   M031D — reference-driven energy scene
+   The flow is drawn directly on a soft wash: no container card,
+   no panel border, no nested boxes. Cards float on the wash.
+   ============================================================ */
+.energy-scene-page {
+  --il-line: #3f5b78;
+  --il-mid: #7ba7d4;
+  --il-light: #d3e3f2;
+  --il-paper: #ffffff;
+  --il-soc: #2fae7d;
+  --il-screen: #0f766e;
+  gap: 16px;
+}
+
+.scene-head { display: flex; flex-direction: column; gap: 4px; }
+.scene-head-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.scene-eyebrow { display: block; font-size: 10.5px; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.scene-head-main { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.scene-head-title { min-width: 0; }
+.scene-head-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; width: 100%; }
+.scene-head-actions .energy-pill { flex: 0 0 auto; }
+.scene-head .scene-eyebrow { white-space: nowrap; }
+.scene-head h1 { margin: 2px 0 0; font-size: 27px; letter-spacing: -.025em; color: var(--ef-ink); line-height: 1.15; min-width: 0; }
+.scene-head-sub { margin: 0; font-size: 12.5px; color: var(--muted); }
+.scene-head-meta { display: flex; align-items: center; gap: 4px; margin-top: 3px; min-width: 0; }
+.meta-sep { color: #cbd5e1; font-size: 11px; }
+
+/* the site switcher reads as a title-bar control, not a form field */
+.energy-site-select.is-compact { flex-direction: row; align-items: center; }
+.energy-site-select.is-compact > span { display: none; }
+.energy-site-select.is-compact select {
+  border: 0; background-color: transparent; min-height: 28px; max-width: 168px;
+  padding: 4px 24px 4px 6px; font-size: 12px; font-weight: 700; color: var(--primary-dark);
+  background-position: calc(100% - 12px) 13px, calc(100% - 8px) 13px;
+  background-size: 4px 4px, 4px 4px;
+}
+.energy-site-select.is-compact select:focus-visible { outline: 2px solid var(--primary); border-radius: 8px; }
+.scene-head .energy-inline-select { font-size: 9.5px; letter-spacing: .1em; }
+.scene-head .energy-inline-select select {
+  min-height: 24px; padding: 2px 22px 2px 8px; font-size: 10.5px; border-color: transparent;
+  background-color: transparent; background-position: calc(100% - 11px) 10px, calc(100% - 8px) 10px;
+  background-size: 4px 4px, 4px 4px; color: var(--muted);
+}
+.scene-hero { padding-bottom: 12px; }
+
+/* Phones: the soft wash is the page backdrop, exactly like the reference —
+   the schematic floats on it instead of sitting inside a card. */
+@media (max-width: 899px) {
+  .energy-scene-page {
+    margin-left: calc(-1 * (14px + env(safe-area-inset-left)));
+    margin-right: calc(-1 * (14px + env(safe-area-inset-right)));
+    padding-left: calc(14px + env(safe-area-inset-left));
+    padding-right: calc(14px + env(safe-area-inset-right));
+    background: linear-gradient(180deg, #e6f1fb 0px, #edf7fd 430px, #f5fafd 540px, var(--bg) 600px);
+  }
+}
+.scene-hero { padding: 2px 0 0; }
+@media (min-width: 900px) {
+  .scene-hero {
+    background: linear-gradient(180deg, #e5f1fb 0%, #edf6fc 58%, #f6fbfe 100%);
+    border-radius: 26px;
+    padding: 14px 6px 6px;
+  }
+}
+.scene { margin: 0; }
+.scene-svg { display: block; width: 100%; height: auto; }
+
+.scene-card { fill: #ffffff; stroke: #e6ebf1; stroke-width: 1; }
+.scene-label { fill: #334155; font-weight: 500; }
+.scene-value { fill: #0f172a; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.scene-unit { fill: #475569; font-weight: 600; }
+.scene-dir { fill: #94a3b8; font-weight: 600; }
+.scene-soc { fill: var(--il-soc); font-weight: 700; }
+.scene-cap { fill: #9fb0c2; font-weight: 700; letter-spacing: .18em; }
+
+.scene-path {
+  fill: none; stroke: #c3ced9; stroke-width: 2.2;
+  stroke-dasharray: 2.6 4.6; stroke-linecap: butt;
+}
+/* The line stays neutral; the channel colour rides on the particle and arrow,
+   which keeps the reference's calm surface while direction stays explicit. */
+.scene-edge.is-live .scene-path { stroke: #47586a; opacity: .72; }
+.scene-arrow { fill: currentColor; }
+.scene-particle { fill: currentColor; }
+
+.scene-layout { display: flex; flex-direction: column; gap: 12px; }
+.scene-side { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.scene-side > .today-panel { grid-column: 1 / -1; }
+
+.scene-card-panel {
+  background: var(--surface); border-radius: 18px; padding: 14px 16px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+}
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.panel-kicker { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.panel-link { font-size: 11.5px; color: var(--primary-dark); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.panel-link:hover { text-decoration: underline; }
+
+.mode-value { font-size: 19px; letter-spacing: -.01em; color: var(--primary-dark); }
+.mode-value.is-fault { color: var(--red); }
+.mode-value.is-muted { color: var(--muted); }
+.mode-caption { font-size: 12px; color: var(--muted); line-height: 1.45; }
+
+.alarm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--ef-ink); }
+.alarm-list li { display: flex; align-items: center; gap: 7px; }
+.alarm-dot { width: 6px; height: 6px; border-radius: 50%; background: #f59e0b; flex: 0 0 auto; }
+
+.today-split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.today-metric { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
+.today-metric-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.today-metric strong { font-size: 17px; letter-spacing: -.02em; color: var(--ef-ink); font-variant-numeric: tabular-nums; }
+.today-metric strong i { font-style: normal; font-size: 10.5px; color: var(--muted); font-weight: 600; }
+.today-caption { font-size: 11px; color: var(--muted); }
+.today-dot { width: 22px; height: 22px; border-radius: 50%; flex: 0 0 auto; margin-top: 2px; }
+.today-dot-pv { background: radial-gradient(circle, var(--ef-pv) 0 3.2px, #fdeccd 3.2px 100%); }
+.today-dot-load { background: radial-gradient(circle, var(--ef-load) 0 3.2px, #d7efeb 3.2px 100%); }
+
+.scene-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 0 2px; }
+.scene-analytics { display: none; }
+.scene-analytics-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 10px; }
+.scene-analytics-item { display: flex; align-items: center; gap: 10px; }
+.scene-analytics-body { display: flex; flex-direction: column; }
+.scene-analytics-body strong { font-size: 18px; letter-spacing: -.02em; color: var(--ef-ink); font-variant-numeric: tabular-nums; }
+.scene-analytics-body strong i { font-style: normal; font-size: 10.5px; color: var(--muted); font-weight: 600; }
+.scene-foot .energy-inline-select { font-size: 9.5px; letter-spacing: .1em; }
+.scene-foot .energy-inline-select select { min-height: 24px; padding: 2px 20px 2px 8px; font-size: 10.5px; background-position: calc(100% - 10px) 10px, calc(100% - 7px) 10px; background-size: 4px 4px, 4px 4px; }
+
+@media (min-width: 900px) {
+  .scene-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+    gap: 22px;
+    align-items: start;
+  }
+  .scene-side { display: flex; flex-direction: column; gap: 12px; }
+  .scene-side > .today-panel { grid-column: auto; }
+  .scene-card-panel { padding: 16px 18px; }
+  .mode-value { font-size: 21px; }
+  .today-metric strong { font-size: 20px; }
+  .scene-analytics { display: block; }
+  .scene-head-actions { gap: 10px; }
+  .scene-head h1 { font-size: 30px; }
+}
+
+@media (max-width: 400px) {
+  .scene-head h1 { font-size: 23px; }
+  .scene-card-panel { padding: 12px 13px; }
+  .today-metric strong { font-size: 15.5px; }
 }
