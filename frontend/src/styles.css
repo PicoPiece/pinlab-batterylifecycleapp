@@ -246,6 +246,11 @@ button, input, select, textarea { font: inherit; }
   .auth-card { padding: 24px; }
 }
 @media (max-width: 520px) {
+  .topbar-title { min-width: 0; }
+  .topbar-title .eyebrow { display: none; }
+  .topbar h1 { margin: 0; font-size: 1.1rem; }
+  .topbar { padding: 10px 14px; gap: 10px; }
+  .topbar-meta { gap: 8px; }
   .stat-grid { grid-template-columns: 1fr; }
   .detail-head { flex-direction: column; }
   .toolbar .input { max-width: none; }

@@ -37,6 +37,7 @@ class Site:
     location: str
     timezone: str
     capacity_kwp: float
+    battery_kwh: float = 10.0
 
 
 @dataclass(frozen=True)
@@ -51,11 +52,22 @@ class Inverter:
 
 
 SITES: tuple[Site, ...] = (
-    Site("site-cergy", "Cergy Energy", "Cergy, France", "Europe/Paris", 6.0),
-    Site("site-hanoi", "PinLab Hanoi Lab", "Hanoi, Vietnam", "Asia/Ho_Chi_Minh", 3.2),
+    # Default demo site (owner request): 60 kWp PV, 80 kW inverter, 220 kWh BESS.
+    Site("site-ba-ria", "Bà Rịa Pilot", "Bà Rịa — Vũng Tàu, Vietnam", "Asia/Ho_Chi_Minh", 60.0, 220.0),
+    Site("site-cergy", "Cergy Energy", "Cergy, France", "Europe/Paris", 6.0, 10.0),
+    Site("site-hanoi", "PinLab Hanoi Lab", "Hanoi, Vietnam", "Asia/Ho_Chi_Minh", 3.2, 10.0),
 )
 
 INVERTERS: tuple[Inverter, ...] = (
+    Inverter(
+        id="inv-ba-ria-01",
+        site_id="site-ba-ria",
+        display_name="Bà Rịa Inverter",
+        vendor="Deye",
+        model="SUN-80K-G",
+        serial="SIM-DEYE-80K-0001",
+        rated_kw=80.0,
+    ),
     Inverter(
         id="inv-cergy-01",
         site_id="site-cergy",
@@ -137,18 +149,30 @@ def sample_at(inverter: Inverter, site: Site, when: datetime, *, quality: Teleme
     rng = random.Random(f"{inverter.id}:{when.strftime('%Y%m%d%H%M')}")
 
     pv = round(site.capacity_kwp * _solar_shape(hour) * (0.82 + 0.16 * rng.random()), 3)
-    load = round((0.40 + 2.80 * _load_shape(hour)) * (0.85 + 0.25 * rng.random()), 3)
+    # Load scales with the site's PV size (industrial site ~ 35 % of peak PV).
+    load_scale = max(0.6, site.capacity_kwp * 0.35)
+    load = round((0.04 * load_scale + 0.96 * load_scale * _load_shape(hour)) * (0.85 + 0.25 * rng.random()), 3)
 
-    # Battery absorbs surplus PV first, then covers the deficit, within limits.
+    # Plant limits: inverter AC rating and a 0.5C battery.
+    pv = min(pv, inverter.rated_kw)
+    batt_cap = min(inverter.rated_kw, site.battery_kwh * 0.5)
+
+    soc_base = 45 + 35 * _solar_shape(hour) + 5 * math.sin(hour / 24.0 * 2 * math.pi)
+    soc_preview = min(98.0, max(12.0, soc_base))
+    # Charge headroom shrinks as the pack fills; discharge needs usable energy.
+    charge_room = min(1.0, max(0.1, (95.0 - soc_preview) / 30.0))
+    discharge_room = min(1.0, max(0.1, (soc_preview - 10.0) / 25.0))
+
+    # Battery absorbs part of the surplus PV, the rest is exported.
     surplus = pv - load
     if surplus >= 0:
-        charge = min(surplus, 3.0)
+        charge = min(surplus * 0.6, batt_cap * charge_room)
         battery = round(charge, 3)
-        grid = round(surplus - charge, 3)          # export when positive charge < surplus
-        grid = -grid if grid > 0 else 0.0
+        export = max(0.0, surplus - charge)
+        grid = round(-export, 3)                   # negative = export
     else:
         deficit = -surplus
-        discharge = -min(deficit, 2.0)
+        discharge = -min(deficit * 0.9, batt_cap * discharge_room)
         battery = round(discharge, 3)
         grid = round(deficit + discharge, 3)       # import what the battery cannot cover
 

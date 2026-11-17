@@ -45,6 +45,19 @@ export function EnergyAnalyticsPage() {
     return () => { active = false; };
   }, [siteId, period]);
 
+  const split = useMemo(() => {
+    const tot = data?.totals;
+    if (!tot) return null;
+    const prod = Math.max(tot.production_kwh, 0.001);
+    const cons = Math.max(tot.consumption_kwh, 0.001);
+    const exported = Math.min(tot.grid_export_kwh, tot.production_kwh);
+    const selfUsed = Math.max(0, prod - exported);
+    const fromBatt = Math.min(tot.battery_discharge_kwh, cons);
+    const fromGrid = Math.min(tot.grid_import_kwh, cons);
+    const fromPv = Math.max(0, cons - fromBatt - fromGrid);
+    return { prod, cons, exported, selfUsed, fromPv, fromBatt, fromGrid };
+  }, [data]);
+
   const chartData = useMemo(
     () => (data?.series ?? []).map((p) => ({ ...p, label: tick(period, p.t) })),
     [data, period],
@@ -104,7 +117,42 @@ export function EnergyAnalyticsPage() {
               <strong className="stat-value">{data.totals.battery_discharge_kwh.toFixed(1)} kWh</strong></div>
           </div>
 
-          <div className="card energy-chart-card">
+          {split ? (
+            <div className="energy-surface energy-breakdown-card">
+              <div className="card-head">
+                <h3>{L.breakdown}</h3>
+                <span className="muted small">{L.meteredTotal}</span>
+              </div>
+              <div className="bd-stack-row">
+                <span className="bd-name">{L.production}</span>
+                <span className="bd-track bd-track-stack" role="img" aria-label={L.production}>
+                  <span className="bd-seg" style={{ width: `${(split.selfUsed / split.prod) * 100}%`, background: "var(--ef-load)" }} />
+                  <span className="bd-seg" style={{ width: `${(split.exported / split.prod) * 100}%`, background: "var(--ef-grid)" }} />
+                </span>
+                <span className="bd-value">{split.prod.toFixed(1)} kWh</span>
+              </div>
+              <div className="energy-legend">
+                <span><i style={{ background: "var(--ef-load)" }} />{L.selfConsumed} · {split.selfUsed.toFixed(1)} kWh</span>
+                <span><i style={{ background: "var(--ef-grid)" }} />{L.gridExport} · {split.exported.toFixed(1)} kWh</span>
+              </div>
+              <div className="bd-stack-row">
+                <span className="bd-name">{L.consumption}</span>
+                <span className="bd-track bd-track-stack" role="img" aria-label={L.consumption}>
+                  <span className="bd-seg" style={{ width: `${(split.fromPv / split.cons) * 100}%`, background: "var(--ef-pv)" }} />
+                  <span className="bd-seg" style={{ width: `${(split.fromBatt / split.cons) * 100}%`, background: "var(--ef-battery)" }} />
+                  <span className="bd-seg" style={{ width: `${(split.fromGrid / split.cons) * 100}%`, background: "var(--ef-grid)" }} />
+                </span>
+                <span className="bd-value">{split.cons.toFixed(1)} kWh</span>
+              </div>
+              <div className="energy-legend">
+                <span><i style={{ background: "var(--ef-pv)" }} />{L.pv} · {split.fromPv.toFixed(1)} kWh</span>
+                <span><i style={{ background: "var(--ef-battery)" }} />{L.battery} · {split.fromBatt.toFixed(1)} kWh</span>
+                <span><i style={{ background: "var(--ef-grid)" }} />{L.grid} · {split.fromGrid.toFixed(1)} kWh</span>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="energy-surface energy-chart-card">
             <div className="card-head"><h3>{L.combined}</h3>
               <span className="muted small">{L.simulated} · {data.resolution}</span></div>
             <ResponsiveContainer width="100%" height={280}>
@@ -131,7 +179,7 @@ export function EnergyAnalyticsPage() {
               { key: "load_power_kw", title: L.consumption, color: "#0f766e" },
               { key: "battery_power_kw", title: L.battery, color: "#7c3aed" },
             ].map((cfg) => (
-              <div className="card energy-chart-card" key={cfg.key}>
+              <div className="energy-surface energy-chart-card" key={cfg.key}>
                 <div className="card-head"><h3>{cfg.title}</h3></div>
                 <ResponsiveContainer width="100%" height={180}>
                   <AreaChart data={chartData} margin={{ top: 4, right: 8, left: -18, bottom: 0 }}>
@@ -146,7 +194,7 @@ export function EnergyAnalyticsPage() {
             ))}
           </div>
 
-          <div className="card energy-chart-card">
+          <div className="energy-surface energy-chart-card">
             <div className="card-head"><h3>{L.socHistory}</h3></div>
             <ResponsiveContainer width="100%" height={200}>
               <AreaChart data={chartData} margin={{ top: 4, right: 8, left: -18, bottom: 0 }}>

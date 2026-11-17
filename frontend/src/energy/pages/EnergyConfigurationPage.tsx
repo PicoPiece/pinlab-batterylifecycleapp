@@ -108,13 +108,13 @@ export function EnergyConfigurationPage() {
 
       <p className="energy-banner energy-banner-info">{L.noWrites}</p>
 
-      <div className="card">
+      <div className="energy-surface">
         <div className="card-head">
           <h3>{L.quickSettings}</h3>
           <span className="muted small">{L.lastRead}: {formatDateTime(config.last_read_at)}</span>
         </div>
         <div className="energy-table-wrap">
-          <table className="energy-table">
+          <table className="energy-table energy-table-config">
             <thead>
               <tr>
                 <th>{L.field}</th><th>{L.desired}</th><th>{L.reported}</th><th>{L.verified}</th>
@@ -126,10 +126,10 @@ export function EnergyConfigurationPage() {
         </div>
       </div>
 
-      <div className="card">
+      <div className="energy-surface">
         <div className="card-head"><h3>{L.professionalSettings}</h3></div>
         <div className="energy-table-wrap">
-          <table className="energy-table">
+          <table className="energy-table energy-table-config">
             <thead>
               <tr>
                 <th>{L.field}</th><th>{L.desired}</th><th>{L.reported}</th><th>{L.verified}</th>
@@ -141,7 +141,7 @@ export function EnergyConfigurationPage() {
         </div>
       </div>
 
-      <div className="card">
+      <div className="energy-surface">
         <div className="card-head"><h3>{L.previewResult}</h3></div>
         <div className="energy-preview-form">
           <label>
@@ -172,7 +172,7 @@ export function EnergyConfigurationPage() {
         ) : null}
       </div>
 
-      <div className="card">
+      <div className="energy-surface">
         <div className="card-head"><h3>{L.audit}</h3></div>
         <ul className="energy-audit">
           {config.audit.map((entry, index) => (

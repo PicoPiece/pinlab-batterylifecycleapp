@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../../api";
 import { ErrorState, Loading } from "../../components/States";
-import { StatCard } from "../../components/StatCard";
 import { formatDateTime } from "../../format";
-import { QualityPill, SimulatedPill, SourcePill } from "../components/Pills";
+import { EnergyFlow } from "../components/EnergyFlow";
+import { QualityPill, SimulatedPill } from "../components/Pills";
 import { useEnergyLabels } from "../labels";
 import type { InverterDetail } from "../types";
 
@@ -41,27 +41,24 @@ export function InverterDetailPage() {
         </div>
         <div className="energy-head-controls">
           <SimulatedPill labels={L} />
+          <label className="energy-toggle energy-toggle-chip">
+            <input type="checkbox" checked={engineering} onChange={(e) => setEngineering(e.target.checked)} />
+            <span>{L.engineering}</span>
+          </label>
           <Link className="link" to="/energy/devices">{L.devices}</Link>
         </div>
       </header>
 
       <div className="energy-pill-row">
-        <SourcePill source={t.source} labels={L} />
         <QualityPill quality={t.quality} labels={L} />
         <span className="muted small">{L.lastUpdate}: {formatDateTime(t.measured_at)}</span>
         <span className="muted small">{L.gateway}: {t.gateway_id ?? "—"}</span>
       </div>
 
-      <div className="energy-kpi-grid">
-        <StatCard label={L.pv} value={`${t.pv_power_kw.toFixed(2)} kW`} tone="amber" />
-        <StatCard label={L.grid} value={`${t.grid_power_kw.toFixed(2)} kW`} tone="blue" />
-        <StatCard label={L.load} value={`${t.load_power_kw.toFixed(2)} kW`} tone="teal" />
-        <StatCard label={L.battery} value={`${t.battery_power_kw.toFixed(2)} kW`} />
-        <StatCard label={L.soc} value={`${t.battery_soc_pct.toFixed(1)} %`} />
-      </div>
+      <EnergyFlow telemetry={t} labels={L} />
 
       <div className="energy-split">
-        <div className="card">
+        <div className="energy-surface">
           <div className="card-head"><h3>{L.connectivity}</h3></div>
           <ul className="energy-conn-list">
             {Object.entries(data.connectivity).map(([key, state]) => (
@@ -78,44 +75,45 @@ export function InverterDetailPage() {
           </ul>
         </div>
 
-        <div className="card">
-          <div className="card-head">
-            <h3>{L.engineering}</h3>
-            <label className="energy-toggle">
-              <input type="checkbox" checked={engineering} onChange={(e) => setEngineering(e.target.checked)} />
-              <span>{L.capability}</span>
-            </label>
+        <div className="energy-surface">
+          <div className="card-head"><h3>{L.device}</h3>
+            <Link className="link" to={`/energy/configuration?device=${data.device.id}`}>{L.configuration}</Link>
           </div>
-          {engineering ? (
-            <div className="energy-table-wrap">
-              <table className="energy-table">
-                <thead><tr><th>{L.capability}</th><th>{L.support}</th><th>{L.provenance}</th></tr></thead>
-                <tbody>
-                  {data.capabilities.map((cap) => (
-                    <tr key={cap.key}>
-                      <td>{cap.key}</td>
-                      <td>
-                        <span className={`energy-pill ${cap.supported ? "energy-pill-ok" : "energy-pill-neutral"}`}>
-                          {cap.supported ? L.supported : L.notSupported}
-                        </span>
-                      </td>
-                      <td className="muted">{cap.provenance}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="muted small">{L.demoNotice}</p>
-          )}
+          <ul className="energy-conn-list">
+            <li><div><strong>{L.inverter}</strong><p className="muted small">{data.device.vendor} {data.device.model}</p></div></li>
+            <li><div><strong>{L.serial}</strong><p className="muted small">{data.device.serial}</p></div></li>
+            <li><div><strong>{L.source}</strong><p className="muted small">{t.source} · {t.contract_version}</p></div></li>
+            <li><div><strong>{L.operatingMode}</strong><p className="muted small">{t.operating_mode.replace("_", " ")}</p></div></li>
+            <li><div><strong>{L.soc}</strong><p className="muted small">{t.battery_soc_pct.toFixed(1)} %</p></div></li>
+          </ul>
+          <p className="muted small">{L.readOnly}</p>
         </div>
       </div>
 
-      <div className="card">
-        <div className="card-head"><h3>{L.configTitle}</h3>
-          <Link className="link" to={`/energy/configuration?device=${data.device.id}`}>{L.configuration}</Link></div>
-        <p className="muted small">{L.readOnly}</p>
-      </div>
+      {engineering ? (
+        <div className="energy-surface">
+          <div className="card-head"><h3>{L.capability}</h3>
+            <span className="muted small">{L.demoNotice}</span></div>
+          <div className="energy-table-wrap">
+            <table className="energy-table">
+              <thead><tr><th>{L.capability}</th><th>{L.support}</th><th>{L.provenance}</th></tr></thead>
+              <tbody>
+                {data.capabilities.map((cap) => (
+                  <tr key={cap.key}>
+                    <td>{cap.key}</td>
+                    <td>
+                      <span className={`energy-pill ${cap.supported ? "energy-pill-ok" : "energy-pill-neutral"}`}>
+                        {cap.supported ? L.supported : L.notSupported}
+                      </span>
+                    </td>
+                    <td className="muted">{cap.provenance}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

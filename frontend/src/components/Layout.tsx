@@ -230,9 +230,11 @@ export function Layout() {
                 EN
               </button>
             </div>
-            <span className={`connection-pill ${online ? "connection-online" : "connection-offline"}`}>
-              {online ? t("common.online") : t("common.offline")}
-            </span>
+            {online ? null : (
+              <span className="connection-pill connection-offline" title={t("common.offline")}>
+                {t("common.offline")}
+              </span>
+            )}
             <span className="env-pill">{dataModeLabel}</span>
             <span className="topbar-user">{user?.full_name}</span>
           </div>

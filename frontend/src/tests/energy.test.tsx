@@ -39,33 +39,33 @@ function telemetry(overrides: Partial<InverterTelemetry> = {}): InverterTelemetr
 
 describe("energy flow sign convention", () => {
   it("shows export when grid power is negative", () => {
-    render(<EnergyFlow telemetry={telemetry({ grid_power_kw: -0.7 })} labels={LABELS} />);
-    expect(screen.getByText("export")).toBeTruthy();
-    expect(screen.getByText("0.70 kW")).toBeTruthy();
+    const { container } = render(<EnergyFlow telemetry={telemetry({ grid_power_kw: -0.7 })} labels={LABELS} />);
+    expect(screen.getAllByText("export").length).toBeGreaterThan(0);
+    expect(container.textContent).toContain("0.7");
   });
 
   it("shows import when grid power is positive", () => {
-    render(<EnergyFlow telemetry={telemetry({ grid_power_kw: 1.25 })} labels={LABELS} />);
-    expect(screen.getByText("import")).toBeTruthy();
-    expect(screen.getByText("1.25 kW")).toBeTruthy();
+    const { container } = render(<EnergyFlow telemetry={telemetry({ grid_power_kw: 1.25 })} labels={LABELS} />);
+    expect(screen.getAllByText("import").length).toBeGreaterThan(0);
+    expect(container.textContent).toContain("1.3");
   });
 
   it("shows charging when battery power is positive and discharging when negative", () => {
-    const { rerender } = render(<EnergyFlow telemetry={telemetry({ battery_power_kw: 1.4 })} labels={LABELS} />);
-    expect(screen.getByText("charging")).toBeTruthy();
+    const { container, rerender } = render(<EnergyFlow telemetry={telemetry({ battery_power_kw: 1.4 })} labels={LABELS} />);
+    expect(screen.getAllByText("charging").length).toBeGreaterThan(0);
     rerender(<EnergyFlow telemetry={telemetry({ battery_power_kw: -2.2 })} labels={LABELS} />);
-    expect(screen.getByText("discharging")).toBeTruthy();
-    expect(screen.getByText("2.20 kW")).toBeTruthy();
+    expect(screen.getAllByText("discharging").length).toBeGreaterThan(0);
+    expect(container.textContent).toContain("2.2");
   });
 
   it("does not animate when telemetry is not VALID", () => {
     const { container } = render(<EnergyFlow telemetry={telemetry({ quality: "STALE" })} labels={LABELS} />);
-    expect(container.querySelectorAll(".flow-active").length).toBe(0);
+    expect(container.querySelectorAll(".ef-edge.is-live").length).toBe(0);
   });
 
   it("animates valid, non-trivial flows", () => {
     const { container } = render(<EnergyFlow telemetry={telemetry()} labels={LABELS} />);
-    expect(container.querySelectorAll(".flow-active").length).toBeGreaterThan(0);
+    expect(container.querySelectorAll(".ef-edge.is-live").length).toBeGreaterThan(0);
   });
 });
 
@@ -82,5 +82,40 @@ describe("simulated labelling", () => {
     expect(screen.getByText("Stale")).toBeTruthy();
     rerender(<QualityPill quality="UNAVAILABLE" labels={LABELS} />);
     expect(screen.getByText("Unavailable")).toBeTruthy();
+  });
+});
+
+describe("energy flow visual system", () => {
+  it("exposes one directional arrow marker per channel", () => {
+    const { container } = render(<EnergyFlow telemetry={telemetry()} labels={LABELS} />);
+    expect(container.querySelectorAll("marker").length).toBe(4);
+    expect(container.querySelector(".ef-path")?.getAttribute("marker-end")).toContain("ef-arrow");
+  });
+
+  it("reverses the grid arrow when the site exports instead of importing", () => {
+    const { container: importing } = render(
+      <EnergyFlow telemetry={telemetry({ grid_power_kw: 2.1 })} labels={LABELS} />,
+    );
+    const importPath = importing.querySelectorAll(".ef-path")[1].getAttribute("d") ?? "";
+    expect(importPath.startsWith("M232")).toBe(true);
+
+    const { container: exporting } = render(
+      <EnergyFlow telemetry={telemetry({ grid_power_kw: -2.1 })} labels={LABELS} />,
+    );
+    const exportPath = exporting.querySelectorAll(".ef-path")[1].getAttribute("d") ?? "";
+    expect(exportPath.startsWith("M372")).toBe(true);
+  });
+
+  it("keeps a readable compact flow list for phones", () => {
+    const { container } = render(<EnergyFlow telemetry={telemetry()} labels={LABELS} capacityLabel="60 kWp" />);
+    expect(container.querySelectorAll(".efm-row").length).toBe(4);
+    expect(container.textContent).toContain("60 kWp");
+  });
+
+  it("only pulses edges that carry power", () => {
+    const { container } = render(
+      <EnergyFlow telemetry={telemetry({ pv_power_kw: 0, grid_power_kw: 0, load_power_kw: 0, battery_power_kw: 0 })} labels={LABELS} />,
+    );
+    expect(container.querySelectorAll(".ef-edge.is-live").length).toBe(0);
   });
 });

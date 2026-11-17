@@ -81,7 +81,6 @@ export function EnergyEventsPage() {
                 {event.severity}
               </span>
               <span className="energy-pill energy-pill-neutral">{event.kind}</span>
-              <span className="energy-pill energy-pill-sim">{event.source}</span>
             </div>
             <p className="muted small">{event.detail}</p>
             <span className="muted small">{formatDateTime(event.at)}</span>
