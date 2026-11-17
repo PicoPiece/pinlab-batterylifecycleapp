@@ -6,10 +6,15 @@ import { api, isAbortError } from "../../api";
 import { EmptyState, ErrorState } from "../../components/States";
 import { formatInZone, zoneLabel } from "../format";
 import { EnergySkeleton } from "../components/EnergySkeleton";
+import { EnergyBars } from "../components/EnergyBars";
+import { SavingsCard } from "../components/SavingsCard";
 import { useEnergyLabels } from "../labels";
-import type { AnalyticsResponse, Period } from "../types";
+import type { AnalyticsResponse, InsightsResponse, Period } from "../types";
 
 const PERIODS: Period[] = ["day", "month", "year", "lifetime"];
+
+const kwh = (value: number) =>
+  new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value);
 
 function tick(period: Period, iso: string): string {
   const d = new Date(iso);
@@ -36,6 +41,8 @@ export function EnergyAnalyticsPage() {
   }, []);
 
   const requestSeq = useRef(0);
+  const insightSeq = useRef(0);
+  const [insights, setInsights] = useState<InsightsResponse | null>(null);
 
   useEffect(() => {
     if (!siteId) return;
@@ -55,6 +62,28 @@ export function EnergyAnalyticsPage() {
       .finally(() => { if (seq === requestSeq.current) setLoading(false); });
     return () => controller.abort();
   }, [siteId, period]);
+
+  useEffect(() => {
+    if (!siteId || period === "lifetime") {
+      setInsights(null);
+      return;
+    }
+    const controller = new AbortController();
+    const seq = ++insightSeq.current;
+    api.energyInsights(siteId, period, undefined, controller.signal)
+      .then((row) => { if (seq === insightSeq.current) setInsights(row); })
+      .catch((err: Error) => {
+        if (isAbortError(err) || seq !== insightSeq.current) return;
+        setInsights(null);
+      });
+    return () => controller.abort();
+  }, [siteId, period]);
+
+  const bucketUnit: Record<string, string> = {
+    day: L.bucketUnitDay,
+    month: L.bucketUnitMonth,
+    year: L.bucketUnitYear,
+  };
 
   const split = useMemo(() => {
     const tot = data?.totals;
@@ -108,6 +137,20 @@ export function EnergyAnalyticsPage() {
         ))}
       </div>
 
+      {insights && insights.buckets.length > 0 ? (
+        <div className="analytics-insights">
+          <div className="energy-surface">
+            <div className="card-head">
+              <h3>{L.energyByPeriod}</h3>
+              <span className="muted small">{L[period] ?? ""} · {bucketUnit[period] ?? "kWh"}</span>
+            </div>
+            <EnergyBars buckets={insights.buckets} labels={L} />
+            <p className="muted small">{L.chartLegendHint}</p>
+          </div>
+          <SavingsCard savings={insights.savings} labels={L} />
+        </div>
+      ) : null}
+
       {loading && !data ? <EnergySkeleton hero={false} /> : null}
       {data && data.series.length === 0 ? <EmptyState title={L.noData} /> : null}
 
@@ -115,17 +158,17 @@ export function EnergyAnalyticsPage() {
         <>
           <div className="energy-kpi-grid">
             <div className="stat-card stat-amber"><span className="stat-label">{L.production}</span>
-              <strong className="stat-value">{data.totals.production_kwh.toFixed(1)} kWh</strong></div>
+              <strong className="stat-value">{kwh(data.totals.production_kwh)} kWh</strong></div>
             <div className="stat-card stat-teal"><span className="stat-label">{L.consumption}</span>
-              <strong className="stat-value">{data.totals.consumption_kwh.toFixed(1)} kWh</strong></div>
+              <strong className="stat-value">{kwh(data.totals.consumption_kwh)} kWh</strong></div>
             <div className="stat-card stat-blue"><span className="stat-label">{L.gridImport}</span>
-              <strong className="stat-value">{data.totals.grid_import_kwh.toFixed(1)} kWh</strong></div>
+              <strong className="stat-value">{kwh(data.totals.grid_import_kwh)} kWh</strong></div>
             <div className="stat-card stat-blue"><span className="stat-label">{L.gridExport}</span>
-              <strong className="stat-value">{data.totals.grid_export_kwh.toFixed(1)} kWh</strong></div>
+              <strong className="stat-value">{kwh(data.totals.grid_export_kwh)} kWh</strong></div>
             <div className="stat-card"><span className="stat-label">{L.batteryCharge}</span>
-              <strong className="stat-value">{data.totals.battery_charge_kwh.toFixed(1)} kWh</strong></div>
+              <strong className="stat-value">{kwh(data.totals.battery_charge_kwh)} kWh</strong></div>
             <div className="stat-card"><span className="stat-label">{L.batteryDischarge}</span>
-              <strong className="stat-value">{data.totals.battery_discharge_kwh.toFixed(1)} kWh</strong></div>
+              <strong className="stat-value">{kwh(data.totals.battery_discharge_kwh)} kWh</strong></div>
           </div>
 
           {split ? (

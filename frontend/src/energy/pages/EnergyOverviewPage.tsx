@@ -1,15 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, isAbortError } from "../../api";
-import { ErrorState, Loading } from "../../components/States";
+import { ErrorState } from "../../components/States";
 import { EnergyScene } from "../components/EnergyScene";
+import { EnergyAllocation } from "../components/EnergyAllocation";
+import { EnergySkeleton } from "../components/EnergySkeleton";
+import { SavingsCard } from "../components/SavingsCard";
 import { SimulatedPill } from "../components/Pills";
 import { SiteSelector } from "../components/SiteSelector";
 import { formatTimeInZone, freshnessLabel, zoneLabel } from "../format";
 import { useAutoRefresh, useIsDesktop, useNow, useOnlineStatus, usePrefersReducedMotion } from "../hooks";
-import { EnergySkeleton } from "../components/EnergySkeleton";
 import { useEnergyLabels } from "../labels";
-import type { EnergyQuality, EnergySite, OverviewResponse } from "../types";
+import type {
+  EnergyQuality, EnergySite, InsightsResponse, OverviewResponse,
+} from "../types";
 
 const QUALITY_OPTIONS: EnergyQuality[] = ["VALID", "STALE", "UNAVAILABLE"];
 
@@ -21,8 +25,11 @@ export function EnergyOverviewPage() {
   const [siteId, setSiteId] = useState("");
   const [quality, setQuality] = useState<EnergyQuality>("VALID");
   const [data, setData] = useState<OverviewResponse | null>(null);
+  const [insights, setInsights] = useState<InsightsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [lastSynced, setLastSynced] = useState<number | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -37,13 +44,7 @@ export function EnergyOverviewPage() {
     return () => { active = false; };
   }, []);
 
-  const [lastSynced, setLastSynced] = useState<number | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-
-  // A monotonically increasing token: a late response can never overwrite a
-  // newer site/quality selection, and the previous request is aborted.
   const requestSeq = useRef(0);
-
   useEffect(() => {
     if (!siteId) return;
     const controller = new AbortController();
@@ -66,8 +67,23 @@ export function EnergyOverviewPage() {
     return () => controller.abort();
   }, [siteId, quality, reloadKey]);
 
+  const insightSeq = useRef(0);
+  useEffect(() => {
+    if (!siteId) return;
+    const controller = new AbortController();
+    const seq = ++insightSeq.current;
+    api.energyInsights(siteId, "day", quality, controller.signal)
+      .then((row) => { if (seq === insightSeq.current) setInsights(row); })
+      .catch((err: Error) => {
+        if (isAbortError(err) || seq !== insightSeq.current) return;
+        setInsights(null);
+      });
+    return () => controller.abort();
+  }, [siteId, quality, reloadKey]);
+
   const online = useOnlineStatus();
   const now = useNow(1000);
+  const ageSeconds = lastSynced ? Math.max(0, Math.round((now - lastSynced) / 1000)) : null;
 
   useAutoRefresh(
     () => setReloadKey((key) => key + 1),
@@ -75,8 +91,6 @@ export function EnergyOverviewPage() {
   );
 
   const t = data?.telemetry;
-  const totals = data?.today;
-  const ageSeconds = lastSynced ? Math.max(0, Math.round((now - lastSynced) / 1000)) : null;
 
   const modeLabel = useMemo(() => {
     if (!t) return "";
@@ -91,7 +105,6 @@ export function EnergyOverviewPage() {
     }[t.operating_mode] ?? t.operating_mode;
   }, [t, L]);
 
-  // Plain-language summary of what is happening right now, derived from telemetry.
   const flowSummary = useMemo(() => {
     if (!t) return "";
     if (t.quality === "UNAVAILABLE") return L.unavailableBanner;
@@ -105,60 +118,16 @@ export function EnergyOverviewPage() {
   }, [t, L]);
 
   if (error) return <ErrorState message={error} />;
-  if (loading && !data) return <EnergySkeleton />;
+  if (loading && !data) {
+    return (
+      <section className="energy-page energy-scene-page">
+        <EnergySkeleton />
+      </section>
+    );
+  }
   if (!data || !t) return <ErrorState message={L.errorTitle} />;
 
   const alarms = t.alarms ?? [];
-  const todayCard = (
-    <div className="scene-card-panel today-panel">
-      <div className="panel-head">
-        <span className="panel-kicker">{L.todayTitle}</span>
-        <Link className="panel-link" to="/energy/analytics">{L.viewAnalytics} ›</Link>
-      </div>
-      <div className="today-split">
-        <div className="today-metric">
-          <span className="today-dot today-dot-pv" aria-hidden="true" />
-          <span className="today-metric-body">
-            <strong>{(totals?.production_kwh ?? 0).toFixed(2)} <i>kWh</i></strong>
-            <span className="today-caption">{L.produced}</span>
-          </span>
-        </div>
-        <div className="today-metric">
-          <span className="today-dot today-dot-load" aria-hidden="true" />
-          <span className="today-metric-body">
-            <strong>{(totals?.consumption_kwh ?? 0).toFixed(2)} <i>kWh</i></strong>
-            <span className="today-caption">{L.consumed}</span>
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-
-  const modeCard = (
-    <div className="scene-card-panel">
-      <span className="panel-kicker">{L.statusTitle}</span>
-      <strong className={`mode-value ${t.operating_mode === "fault" && t.quality !== "UNAVAILABLE" ? "is-fault" : ""}${t.quality === "UNAVAILABLE" ? " is-muted" : ""}`}>{modeLabel}</strong>
-      <span className="mode-caption">{flowSummary}</span>
-    </div>
-  );
-
-  const alarmCard = (
-    <div className="scene-card-panel">
-      <div className="panel-head">
-        <span className="panel-kicker">{L.alarmSummary}</span>
-        <Link className="panel-link" to="/energy/events">›</Link>
-      </div>
-      {alarms.length === 0 ? (
-        <span className="mode-caption">{L.noAlarms}</span>
-      ) : (
-        <ul className="alarm-list">
-          {alarms.slice(0, 2).map((alarm) => (
-            <li key={alarm}><span className="alarm-dot" aria-hidden="true" />{alarm}</li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
 
   return (
     <section className="energy-page energy-scene-page" aria-busy={loading}>
@@ -183,9 +152,7 @@ export function EnergyOverviewPage() {
       </header>
 
       {!online ? (
-        <p className="energy-banner energy-banner-offline" role="status">
-          {L.offlineBanner}
-        </p>
+        <p className="energy-banner energy-banner-offline" role="status">{L.offlineBanner}</p>
       ) : null}
       {online && ageSeconds !== null && ageSeconds > 90 && t.quality === "VALID" ? (
         <p className="energy-banner energy-banner-warn" role="status">{L.staleBanner}</p>
@@ -202,40 +169,45 @@ export function EnergyOverviewPage() {
             motion={!reducedMotion && online}
           />
         </div>
-        <aside className="scene-side">
-          {modeCard}
-          {alarmCard}
-          {todayCard}
-        </aside>
+
+        <section className="scene-card-panel alloc-panel">
+          <div className="panel-head">
+            <span className="panel-kicker">{L.dailySummary}</span>
+            <Link className="panel-link" to="/energy/analytics">{L.viewAnalytics} ›</Link>
+          </div>
+          <EnergyAllocation breakdown={insights?.breakdown ?? null} labels={L} />
+        </section>
+
+        <SavingsCard savings={insights?.savings ?? null} labels={L} />
+
+        <div className="scene-status">
+          <div className="scene-card-panel">
+            <span className="panel-kicker">{L.statusTitle}</span>
+            <strong className={`mode-value ${t.operating_mode === "fault" && t.quality !== "UNAVAILABLE" ? "is-fault" : ""}${t.quality === "UNAVAILABLE" ? " is-muted" : ""}`}>
+              {modeLabel}
+            </strong>
+            <span className="mode-caption">{flowSummary}</span>
+          </div>
+          <div className="scene-card-panel">
+            <div className="panel-head">
+              <span className="panel-kicker">{L.alarmSummary}</span>
+              <Link className="panel-link" to="/energy/events">{L.viewEvents} ›</Link>
+            </div>
+            {alarms.length === 0 ? (
+              <span className="mode-caption">{L.noAlarms}</span>
+            ) : (
+              <ul className="alarm-list">
+                {alarms.slice(0, 2).map((alarm) => (
+                  <li key={alarm}><span className="alarm-dot" aria-hidden="true" />{alarm}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
       </div>
 
-      <section className="scene-card-panel scene-analytics">
-        <div className="panel-head">
-          <span className="panel-kicker">{L.analytics}</span>
-          <Link className="panel-link" to="/energy/analytics">{L.viewAnalytics} ›</Link>
-        </div>
-        <div className="scene-analytics-grid">
-          {[
-            { key: L.gridImport, value: totals?.grid_import_kwh ?? 0, dot: "var(--ef-grid)" },
-            { key: L.gridExport, value: totals?.grid_export_kwh ?? 0, dot: "var(--ef-grid)" },
-            { key: L.batteryCharge, value: totals?.battery_charge_kwh ?? 0, dot: "var(--ef-battery)" },
-            { key: L.batteryDischarge, value: totals?.battery_discharge_kwh ?? 0, dot: "var(--ef-battery)" },
-          ].map((row) => (
-            <div className="scene-analytics-item" key={row.key}>
-              <span className="today-dot" style={{ background: `radial-gradient(circle, ${row.dot} 0 3.2px, #eef2f7 3.2px 100%)` }} aria-hidden="true" />
-              <span className="scene-analytics-body">
-                <strong>{row.value.toFixed(2)} <i>kWh</i></strong>
-                <span className="today-caption">{row.key}</span>
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
-
       <div className="scene-foot">
-        <span className="muted small">
-          {L.source}: {t.source} · {t.contract_version}
-        </span>
+        <span className="muted small">{L.source}: {t.source} · {t.contract_version}</span>
         <label className="energy-inline-select">
           <span>{L.quality}</span>
           <select

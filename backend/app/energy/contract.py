@@ -154,3 +154,72 @@ def integrate_kwh(points: list[tuple[datetime, float]]) -> float:
             continue
         total += (p0 + p1) / 2.0 * hours
     return round(total, 3)
+
+
+class EnergyBreakdown(BaseModel):
+    """Daily/period allocation in kWh — see docs/m031e-insights/energy-accounting.md.
+
+    ``pv_to_batt`` and ``batt_to_load`` are the same physical kWh at different
+    times; they belong to opposite sides of the ledger and must never be summed.
+    """
+
+    production_kwh: float
+    consumption_kwh: float
+    pv_to_load_kwh: float
+    pv_to_batt_kwh: float
+    pv_to_grid_kwh: float
+    batt_to_load_kwh: float
+    grid_to_load_kwh: float
+    batt_from_grid_kwh: float = 0.0
+    grid_import_kwh: float
+    grid_export_kwh: float
+    battery_charge_kwh: float
+    battery_discharge_kwh: float
+    self_consumption_pct: float | None = None
+    self_sufficiency_pct: float | None = None
+
+
+class InsightBucket(BaseModel):
+    key: str
+    label: str
+    start: datetime
+    production_kwh: float
+    consumption_kwh: float
+    grid_import_kwh: float
+    grid_export_kwh: float
+    battery_charge_kwh: float
+    battery_discharge_kwh: float
+
+
+class SavingsAssumptions(BaseModel):
+    tariff_import_vnd_per_kwh: float
+    currency: str = "VND"
+    assumption_source: str = "demo_assumption"
+    billable: bool = False
+    export_credit_vnd: float = 0.0
+    export_reason: str = "no_feed_in_tariff_source"
+
+
+class SavingsEstimate(BaseModel):
+    savings_vnd: float | None = None
+    bill_without_pv_vnd: float | None = None
+    bill_with_pv_vnd: float | None = None
+    self_supplied_kwh: float | None = None
+    assumptions: SavingsAssumptions
+    disclaimer: str
+
+
+class InsightsResponse(BaseModel):
+    contract_version: str = CONTRACT_VERSION
+    site_id: str
+    device_id: str
+    period: Literal["day", "month", "year"]
+    source: TelemetrySource
+    quality: TelemetryQuality
+    simulated: bool
+    site_timezone: str
+    measured_at: datetime
+    received_at: datetime
+    breakdown: EnergyBreakdown | None = None
+    buckets: list[InsightBucket] = Field(default_factory=list)
+    savings: SavingsEstimate | None = None

@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
+from . import accounting
 from .contract import (
     CONTRACT_VERSION,
     AnalyticsResponse,
@@ -345,3 +346,183 @@ def events(device_id: str, *, now: datetime | None = None) -> list[dict]:
             "at": (now - timedelta(days=1, hours=2)).isoformat(),
         },
     ]
+
+
+# ---------------------------------------------------------------------------
+# Energy insights (M031E) — allocation + bucketed energy, see
+# docs/m031e-insights/energy-accounting.md. Same fine samples as the analytics
+# endpoint, so the summary panel and the chart can never disagree.
+# ---------------------------------------------------------------------------
+
+INSIGHT_PERIODS = ("day", "month", "year")
+
+
+def _bucket_helpers(site: Site, period: str):
+    tz = ZoneInfo(site.timezone)
+    if period == "day":
+        def key(dt: datetime) -> str:
+            local = dt.astimezone(tz)
+            return local.strftime("%Y-%m-%dT%H")
+        def start(dt: datetime) -> datetime:
+            local = dt.astimezone(tz)
+            return local.replace(minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+        def label(dt: datetime) -> str:
+            return dt.astimezone(tz).strftime("%H:%M")
+        def step(dt: datetime) -> datetime:
+            return dt + timedelta(hours=1)
+    elif period == "month":
+        def key(dt: datetime) -> str:
+            return dt.astimezone(tz).strftime("%Y-%m-%d")
+        def start(dt: datetime) -> datetime:
+            local = dt.astimezone(tz)
+            return local.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+        def label(dt: datetime) -> str:
+            return dt.astimezone(tz).strftime("%d/%m")
+        def step(dt: datetime) -> datetime:
+            return (dt.astimezone(tz) + timedelta(days=1)).astimezone(timezone.utc)
+    else:
+        def key(dt: datetime) -> str:
+            return dt.astimezone(tz).strftime("%Y-%m")
+        def start(dt: datetime) -> datetime:
+            local = dt.astimezone(tz)
+            return local.replace(day=1, hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+        def label(dt: datetime) -> str:
+            return dt.astimezone(tz).strftime("%m/%Y")
+        def step(dt: datetime) -> datetime:
+            local = dt.astimezone(tz)
+            year, month = local.year, local.month + 1
+            if month > 12:
+                year, month = year + 1, 1
+            return local.replace(year=year, month=month, day=1).astimezone(timezone.utc)
+    return key, start, label, step
+
+
+def _breakdown_from_kwh(kwh: dict[str, float]) -> dict:
+    production = kwh["pv_to_load"] + kwh["pv_to_batt"] + kwh["pv_to_grid"]
+    consumption = kwh["pv_to_load"] + kwh["batt_to_load"] + kwh["grid_to_load"]
+    grid_import = kwh["grid_to_load"] + kwh["batt_from_grid"]
+    self_consumed_pv = kwh["pv_to_load"] + kwh["pv_to_batt"]
+    self_supplied = kwh["pv_to_load"] + kwh["batt_to_load"]
+    return {
+        "production_kwh": round(production, 3),
+        "consumption_kwh": round(consumption, 3),
+        "pv_to_load_kwh": round(kwh["pv_to_load"], 3),
+        "pv_to_batt_kwh": round(kwh["pv_to_batt"], 3),
+        "pv_to_grid_kwh": round(kwh["pv_to_grid"], 3),
+        "batt_to_load_kwh": round(kwh["batt_to_load"], 3),
+        "grid_to_load_kwh": round(kwh["grid_to_load"], 3),
+        "batt_from_grid_kwh": round(kwh["batt_from_grid"], 3),
+        "grid_import_kwh": round(grid_import, 3),
+        "grid_export_kwh": round(kwh["pv_to_grid"], 3),
+        "battery_charge_kwh": round(kwh["pv_to_batt"] + kwh["batt_from_grid"], 3),
+        "battery_discharge_kwh": round(kwh["batt_to_load"], 3),
+        "self_consumption_pct": (
+            round(100.0 * self_consumed_pv / production, 1) if production > 0.01 else None
+        ),
+        "self_sufficiency_pct": (
+            round(100.0 * self_supplied / consumption, 1) if consumption > 0.01 else None
+        ),
+    }
+
+
+def _period_start(site: Site, period: str, now: datetime) -> datetime:
+    """Calendar-aligned start (site-local): today 00:00, the 1st, or Jan 1."""
+    tz = ZoneInfo(site.timezone)
+    local = now.astimezone(tz)
+    if period == "day":
+        start = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    elif period == "month":
+        start = local.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    else:
+        start = local.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+    return start
+
+
+def _samples_between(inv: Inverter, site: Site, period: str, start: datetime, now: datetime):
+    step = FINE_STEP[period]
+    points: list[tuple[datetime, InverterTelemetryV1]] = []
+    cursor = start.astimezone(timezone.utc)
+    end = now.astimezone(timezone.utc)
+    while cursor <= end:
+        points.append((cursor, sample_at(inv, site, cursor)))
+        cursor += step
+    if points and points[-1][0] < end:
+        points.append((end, sample_at(inv, site, end)))
+    return points
+
+
+def _calendar_buckets(site: Site, period: str, period_start: datetime) -> list[datetime]:
+    """Full bucket axis: 24 hours, every day of the month, or 12 months."""
+    _, start, _, step = _bucket_helpers(site, period)
+    buckets: list[datetime] = []
+    cursor = start(period_start)
+    count = 24 if period == "day" else 12
+    if period == "month":
+        tz = ZoneInfo(site.timezone)
+        local = period_start.astimezone(tz)
+        next_month = local.replace(year=local.year + (local.month // 12), month=(local.month % 12) + 1, day=1)
+        days = (next_month.date() - local.replace(day=1).date()).days
+        count = days
+    for _ in range(count):
+        buckets.append(cursor)
+        cursor = start(step(cursor))
+    return buckets
+
+
+def insights(device_id: str, period: str, *, now: datetime | None = None):
+    """Allocated calendar-period energy plus bucketed series.
+
+    ``day`` is *today* in the site's timezone (not a rolling 24 h), ``month`` is the
+    current calendar month and ``year`` the current calendar year, so the labels and
+    the bars always agree with what the header says.
+    """
+    if period not in INSIGHT_PERIODS:
+        raise ValueError(f"period must be one of {INSIGHT_PERIODS}")
+    now = (now or datetime.now(timezone.utc)).replace(second=0, microsecond=0)
+    inv = _inverter(device_id)
+    site = _site(inv.site_id)
+
+    period_start = _period_start(site, period, now)
+    fine = _samples_between(inv, site, period, period_start, now)
+    flows = [(t, accounting.flows_of(sample)) for t, sample in fine]
+    key, start, label, step = _bucket_helpers(site, period)
+
+    per_bucket = accounting.integrate(flows, bucket_key=key, bucket_start=start)
+    totals = accounting.integrate(flows)[None]
+    breakdown = _breakdown_from_kwh(totals)
+
+    buckets: list[dict] = []
+    for bucket_start in _calendar_buckets(site, period, period_start):
+        k = key(bucket_start)
+        kwh = per_bucket.get(k)
+        buckets.append(
+            {
+                "key": k,
+                "label": label(bucket_start),
+                "start": bucket_start.astimezone(timezone.utc),
+                "production_kwh": round(
+                    (kwh["pv_to_load"] + kwh["pv_to_batt"] + kwh["pv_to_grid"]), 3
+                ) if kwh else 0.0,
+                "consumption_kwh": round(
+                    (kwh["pv_to_load"] + kwh["batt_to_load"] + kwh["grid_to_load"]), 3
+                ) if kwh else 0.0,
+                "grid_import_kwh": round(
+                    (kwh["grid_to_load"] + kwh["batt_from_grid"]), 3
+                ) if kwh else 0.0,
+                "grid_export_kwh": round(kwh["pv_to_grid"], 3) if kwh else 0.0,
+                "battery_charge_kwh": round(
+                    (kwh["pv_to_batt"] + kwh["batt_from_grid"]), 3
+                ) if kwh else 0.0,
+                "battery_discharge_kwh": round(kwh["batt_to_load"], 3) if kwh else 0.0,
+            }
+        )
+
+    return {
+        "site_id": site.id,
+        "device_id": inv.id,
+        "site_timezone": site.timezone,
+        "period": period,
+        "breakdown": breakdown,
+        "buckets": buckets,
+        "flows": totals,
+    }

@@ -16,12 +16,18 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..authorization import AccessContext, get_access_context
+from ..config import settings
 from ..database import get_db
 from ..models import Battery, Gateway
 from . import simulator
 from .contract import (
     CONTRACT_VERSION,
+    EnergyBreakdown,
+    InsightBucket,
+    InsightsResponse,
     InverterTelemetryV1,
+    SavingsAssumptions,
+    SavingsEstimate,
     TelemetryQuality,
 )
 
@@ -155,6 +161,79 @@ def overview(
     totals = simulator.today_totals(inv.id)
     return OverviewOut(site=_site_out(site), device_id=inv.id, telemetry=telemetry,
                        today=totals.model_dump())
+
+
+@router.get("/sites/{site_id}/insights", response_model=InsightsResponse)
+def site_insights(
+    site_id: str,
+    period: Literal["day", "month", "year"] = "day",
+    quality: TelemetryQuality = Query(TelemetryQuality.VALID),
+    ctx: AccessContext = Depends(get_access_context),
+) -> InsightsResponse:
+    """Allocated energy breakdown + buckets + a clearly-labelled savings estimate.
+
+    The breakdown comes from the same samples as ``/analytics``; the savings figure
+    uses a *demo* tariff from settings and is never presented as a bill.
+    """
+    site = _site_or_404(site_id)
+    devices = [i for i in simulator.INVERTERS if i.site_id == site.id]
+    if not devices:
+        raise HTTPException(status_code=404, detail="No inverter at this site")
+    inv = devices[0]
+    telemetry = simulator.latest_sample(inv.id, quality=quality)
+
+    if telemetry.quality is TelemetryQuality.UNAVAILABLE:
+        return InsightsResponse(
+            site_id=site.id,
+            device_id=inv.id,
+            period=period,
+            source=telemetry.source,
+            quality=telemetry.quality,
+            simulated=True,
+            site_timezone=site.timezone,
+            measured_at=telemetry.measured_at,
+            received_at=telemetry.received_at,
+            breakdown=None,
+            buckets=[],
+            savings=None,
+        )
+
+    data = simulator.insights(inv.id, period)
+    breakdown = data["breakdown"]
+
+    tariff = settings.energy_tariff_vnd_per_kwh
+    self_supplied = max(0.0, breakdown["consumption_kwh"] - breakdown["grid_import_kwh"])
+    savings = SavingsEstimate(
+        savings_vnd=round(self_supplied * tariff, 0),
+        bill_without_pv_vnd=round(breakdown["consumption_kwh"] * tariff, 0),
+        bill_with_pv_vnd=round(breakdown["grid_import_kwh"] * tariff, 0),
+        self_supplied_kwh=round(self_supplied, 3),
+        assumptions=SavingsAssumptions(
+            tariff_import_vnd_per_kwh=tariff,
+            currency=settings.energy_tariff_currency,
+            assumption_source=settings.energy_tariff_assumption,
+            billable=False,
+        ),
+        disclaimer=(
+            "Estimated avoided grid import at a demo tariff. Not a bill, not an EVN "
+            "tariff table, and not a financial result."
+        ),
+    )
+
+    return InsightsResponse(
+        site_id=site.id,
+        device_id=inv.id,
+        period=period,
+        source=telemetry.source,
+        quality=telemetry.quality,
+        simulated=True,
+        site_timezone=site.timezone,
+        measured_at=telemetry.measured_at,
+        received_at=telemetry.received_at,
+        breakdown=EnergyBreakdown(**breakdown),
+        buckets=[InsightBucket(**bucket) for bucket in data["buckets"]],
+        savings=savings,
+    )
 
 
 @router.get("/sites/{site_id}/analytics")

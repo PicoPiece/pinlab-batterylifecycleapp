@@ -4,6 +4,7 @@ import type {
   EnergyDevice,
   EnergyEvent,
   EnergySite,
+  InsightsResponse,
   InverterDetail,
   OverviewResponse,
   Period,
@@ -186,6 +187,8 @@ export const api = {
   energySites: () => request<EnergySite[]>("/energy/sites"),
   energyOverview: (siteId: string, quality?: string, signal?: AbortSignal) =>
     request<OverviewResponse>(`/energy/sites/${siteId}/overview${quality ? `?quality=${quality}` : ""}`, { signal }),
+  energyInsights: (siteId: string, period: "day" | "month" | "year", quality?: string, signal?: AbortSignal) =>
+    request<InsightsResponse>(`/energy/sites/${siteId}/insights?period=${period}${quality ? `&quality=${quality}` : ""}`, { signal }),
   energyAnalytics: (siteId: string, period: Period, signal?: AbortSignal) =>
     request<AnalyticsResponse>(`/energy/sites/${siteId}/analytics?period=${period}`, { signal }),
   energyDevices: (signal?: AbortSignal) => request<EnergyDevice[]>("/energy/devices", { signal }),

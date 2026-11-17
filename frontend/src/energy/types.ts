@@ -150,3 +150,66 @@ export interface EnergyEvent {
   detail: string;
   at: string;
 }
+
+export interface EnergyBreakdown {
+  production_kwh: number;
+  consumption_kwh: number;
+  pv_to_load_kwh: number;
+  pv_to_batt_kwh: number;
+  pv_to_grid_kwh: number;
+  batt_to_load_kwh: number;
+  grid_to_load_kwh: number;
+  batt_from_grid_kwh: number;
+  grid_import_kwh: number;
+  grid_export_kwh: number;
+  battery_charge_kwh: number;
+  battery_discharge_kwh: number;
+  self_consumption_pct: number | null;
+  self_sufficiency_pct: number | null;
+}
+
+export interface InsightBucket {
+  key: string;
+  label: string;
+  start: string;
+  production_kwh: number;
+  consumption_kwh: number;
+  grid_import_kwh: number;
+  grid_export_kwh: number;
+  battery_charge_kwh: number;
+  battery_discharge_kwh: number;
+}
+
+export interface SavingsAssumptions {
+  tariff_import_vnd_per_kwh: number;
+  currency: string;
+  assumption_source: string;
+  billable: boolean;
+  export_credit_vnd: number;
+  export_reason: string;
+}
+
+export interface SavingsEstimate {
+  savings_vnd: number | null;
+  bill_without_pv_vnd: number | null;
+  bill_with_pv_vnd: number | null;
+  self_supplied_kwh: number | null;
+  assumptions: SavingsAssumptions;
+  disclaimer: string;
+}
+
+export interface InsightsResponse {
+  contract_version: string;
+  site_id: string;
+  device_id: string;
+  period: "day" | "month" | "year";
+  source: EnergySource;
+  quality: EnergyQuality;
+  simulated: boolean;
+  site_timezone: string;
+  measured_at: string;
+  received_at: string;
+  breakdown: EnergyBreakdown | null;
+  buckets: InsightBucket[];
+  savings: SavingsEstimate | null;
+}

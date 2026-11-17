@@ -36,6 +36,13 @@ class Settings(BaseSettings):
     battery_view_heartbeat_seconds: int = 15
     telemetry_retention_days: int = 7
 
+    # Energy savings are an ESTIMATE. This is a demo assumption, not the EVN
+    # tariff table: it is returned in the API payload, labelled and changeable
+    # without a code change. Never present it as a bill.
+    energy_tariff_vnd_per_kwh: float = 2143.0
+    energy_tariff_currency: str = "VND"
+    energy_tariff_assumption: str = "demo_assumption"
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
