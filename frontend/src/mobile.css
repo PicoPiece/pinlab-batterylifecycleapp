@@ -372,3 +372,18 @@
   .inspection-form .parameter-row { grid-template-columns: 1fr; }
   .inspection-form .parameter-row .btn { width: 100%; }
 }
+
+/* Energy module: three-item bottom navigation with real touch targets. */
+@media (max-width: 640px) {
+  .mobile-bottom-nav.is-energy { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mobile-bottom-nav.is-energy { padding-top: 4px; }
+  .mobile-bottom-nav.is-energy .mobile-nav-item {
+    min-height: 56px; gap: 3px; font-size: 0.68rem; border-radius: 14px; margin: 0 4px;
+    position: relative;
+  }
+  .mobile-bottom-nav.is-energy .mobile-nav-item.active { background: transparent; color: var(--primary-dark); }
+  .mobile-bottom-nav.is-energy .mobile-nav-item.active .energy-nav-svg { color: var(--primary-dark); }
+  .energy-nav-svg { display: grid; place-items: center; }
+  .energy-nav-svg svg { width: 22px; height: 22px; }
+  .mobile-bottom-nav.is-energy .mobile-nav-item.active .energy-nav-svg { color: var(--primary-dark); }
+}

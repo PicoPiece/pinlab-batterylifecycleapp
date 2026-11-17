@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../../api";
+import { api, isAbortError } from "../../api";
 import { ErrorState, Loading } from "../../components/States";
 import { EnergyScene } from "../components/EnergyScene";
 import { SimulatedPill } from "../components/Pills";
 import { SiteSelector } from "../components/SiteSelector";
-import { formatTimeInZone, zoneLabel } from "../format";
-import { useIsDesktop, usePrefersReducedMotion } from "../hooks";
+import { formatTimeInZone, freshnessLabel, zoneLabel } from "../format";
+import { useAutoRefresh, useIsDesktop, useNow, useOnlineStatus, usePrefersReducedMotion } from "../hooks";
+import { EnergySkeleton } from "../components/EnergySkeleton";
 import { useEnergyLabels } from "../labels";
 import type { EnergyQuality, EnergySite, OverviewResponse } from "../types";
 
@@ -36,19 +37,46 @@ export function EnergyOverviewPage() {
     return () => { active = false; };
   }, []);
 
+  const [lastSynced, setLastSynced] = useState<number | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // A monotonically increasing token: a late response can never overwrite a
+  // newer site/quality selection, and the previous request is aborted.
+  const requestSeq = useRef(0);
+
   useEffect(() => {
     if (!siteId) return;
-    let active = true;
+    const controller = new AbortController();
+    const seq = ++requestSeq.current;
     setLoading(true);
-    api.energyOverview(siteId, quality)
-      .then((row) => { if (active) { setData(row); setError(""); } })
-      .catch((err: Error) => { if (active) setError(err.message); })
-      .finally(() => active && setLoading(false));
-    return () => { active = false; };
-  }, [siteId, quality]);
+    api.energyOverview(siteId, quality, controller.signal)
+      .then((row) => {
+        if (seq !== requestSeq.current) return;
+        setData(row);
+        setError("");
+        setLastSynced(Date.now());
+      })
+      .catch((err: Error) => {
+        if (isAbortError(err) || seq !== requestSeq.current) return;
+        setError(err.message);
+      })
+      .finally(() => {
+        if (seq === requestSeq.current) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [siteId, quality, reloadKey]);
+
+  const online = useOnlineStatus();
+  const now = useNow(1000);
+
+  useAutoRefresh(
+    () => setReloadKey((key) => key + 1),
+    { enabled: online && quality === "VALID", intervalMs: 30_000 },
+  );
 
   const t = data?.telemetry;
   const totals = data?.today;
+  const ageSeconds = lastSynced ? Math.max(0, Math.round((now - lastSynced) / 1000)) : null;
 
   const modeLabel = useMemo(() => {
     if (!t) return "";
@@ -77,7 +105,7 @@ export function EnergyOverviewPage() {
   }, [t, L]);
 
   if (error) return <ErrorState message={error} />;
-  if (loading && !data) return <Loading label={L.loading} />;
+  if (loading && !data) return <EnergySkeleton />;
   if (!data || !t) return <ErrorState message={L.errorTitle} />;
 
   const alarms = t.alarms ?? [];
@@ -133,7 +161,7 @@ export function EnergyOverviewPage() {
   );
 
   return (
-    <section className="energy-page energy-scene-page">
+    <section className="energy-page energy-scene-page" aria-busy={loading}>
       <header className="scene-head">
         <span className="scene-eyebrow">Cergy Energy</span>
         <div className="scene-head-main">
@@ -141,6 +169,10 @@ export function EnergyOverviewPage() {
             <h1>{data.site.name}</h1>
             <p className="scene-head-sub">
               {data.site.capacity_kwp.toFixed(0)} kWp · {data.site.location} · {formatTimeInZone(t.measured_at, data.site.timezone)}
+              {ageSeconds !== null && !loading ? (
+                <span className="freshness"> · {freshnessLabel(ageSeconds, L)}</span>
+              ) : null}
+              {loading ? <span className="freshness refresh-chip">{L.refreshing}…</span> : null}
             </p>
           </div>
           <div className="scene-head-actions">
@@ -150,6 +182,14 @@ export function EnergyOverviewPage() {
         </div>
       </header>
 
+      {!online ? (
+        <p className="energy-banner energy-banner-offline" role="status">
+          {L.offlineBanner}
+        </p>
+      ) : null}
+      {online && ageSeconds !== null && ageSeconds > 90 && t.quality === "VALID" ? (
+        <p className="energy-banner energy-banner-warn" role="status">{L.staleBanner}</p>
+      ) : null}
       {t.quality === "STALE" ? <p className="energy-banner energy-banner-warn">{L.staleBanner}</p> : null}
       {t.quality === "UNAVAILABLE" ? <p className="energy-banner energy-banner-bad">{L.unavailableBanner}</p> : null}
 
@@ -159,7 +199,7 @@ export function EnergyOverviewPage() {
             telemetry={t}
             labels={L}
             variant={desktop ? "desktop" : "mobile"}
-            motion={!reducedMotion}
+            motion={!reducedMotion && online}
           />
         </div>
         <aside className="scene-side">

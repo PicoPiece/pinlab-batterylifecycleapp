@@ -67,16 +67,57 @@ function formatDetail(payload: unknown): string {
   return "Đã có lỗi xảy ra";
 }
 
+/** Concurrent identical GETs share one network request (StrictMode, remounts,
+ *  two views asking for the same site overview in the same tick). */
+const inflight = new Map<string, Promise<unknown>>();
+
+function shared<T>(key: string, run: () => Promise<T>): Promise<T> {
+  const existing = inflight.get(key);
+  if (existing) return existing as Promise<T>;
+  const promise = run().finally(() => { inflight.delete(key); });
+  inflight.set(key, promise);
+  return promise;
+}
+
+function abortError(): Error {
+  return typeof DOMException !== "undefined"
+    ? new DOMException("Aborted", "AbortError")
+    : Object.assign(new Error("Aborted"), { name: "AbortError" });
+}
+
+/** Let a consumer stop waiting without cancelling the shared request. */
+function withSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(abortError());
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(abortError());
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => { signal.removeEventListener("abort", onAbort); resolve(value); },
+      (error) => { signal.removeEventListener("abort", onAbort); reject(error); },
+    );
+  });
+}
+
+export function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === "AbortError";
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (!(init.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
-  const response = await fetch(`${BASE}${path}`, {
+  const method = (init.method ?? "GET").toUpperCase();
+  const url = `${BASE}${path}`;
+  const send = () => fetch(url, {
     ...init,
     headers,
     credentials: "include",
   });
+  const response = method === "GET" && !init.body
+    ? await withSignal(shared(url, send), init.signal ?? undefined)
+    : await send();
 
   if (!response.ok) {
     let payload: unknown = null;
@@ -143,14 +184,15 @@ export const api = {
   telemetryEvidence: (batteryId: number, range: TelemetryRange, signal?: AbortSignal) =>
     request<DiagnosticEvidence>(`/batteries/${batteryId}/telemetry/evidence?range=${range}`, { signal }),
   energySites: () => request<EnergySite[]>("/energy/sites"),
-  energyOverview: (siteId: string, quality?: string) =>
-    request<OverviewResponse>(`/energy/sites/${siteId}/overview${quality ? `?quality=${quality}` : ""}`),
-  energyAnalytics: (siteId: string, period: Period) =>
-    request<AnalyticsResponse>(`/energy/sites/${siteId}/analytics?period=${period}`),
-  energyDevices: () => request<EnergyDevice[]>("/energy/devices"),
-  energyInverter: (deviceId: string) => request<InverterDetail>(`/energy/inverters/${deviceId}`),
-  energyEvents: (deviceId: string) =>
-    request<{ simulated: boolean; events: EnergyEvent[] }>(`/energy/inverters/${deviceId}/events`),
+  energyOverview: (siteId: string, quality?: string, signal?: AbortSignal) =>
+    request<OverviewResponse>(`/energy/sites/${siteId}/overview${quality ? `?quality=${quality}` : ""}`, { signal }),
+  energyAnalytics: (siteId: string, period: Period, signal?: AbortSignal) =>
+    request<AnalyticsResponse>(`/energy/sites/${siteId}/analytics?period=${period}`, { signal }),
+  energyDevices: (signal?: AbortSignal) => request<EnergyDevice[]>("/energy/devices", { signal }),
+  energyInverter: (deviceId: string, signal?: AbortSignal) =>
+    request<InverterDetail>(`/energy/inverters/${deviceId}`, { signal }),
+  energyEvents: (deviceId: string, signal?: AbortSignal) =>
+    request<{ simulated: boolean; events: EnergyEvent[] }>(`/energy/inverters/${deviceId}/events`, { signal }),
   energyConfiguration: (deviceId: string) =>
     request<ConfigurationResponse>(`/energy/inverters/${deviceId}/configuration`),
   energyPreview: (deviceId: string, changes: Record<string, string>) =>

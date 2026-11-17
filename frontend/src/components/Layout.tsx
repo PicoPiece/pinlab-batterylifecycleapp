@@ -15,12 +15,52 @@ const navItems = [
   { to: "/users", key: "nav.access", adminOnly: true },
 ];
 
+const energyNavItems = [
+  { to: "/energy", key: "nav.energyOverview", icon: "overview", end: true },
+  { to: "/energy/analytics", key: "nav.energyData", icon: "data" },
+  { to: "/energy/devices", key: "nav.energyDevices", icon: "devices", end: false },
+];
+
 const mobileNavItems = [
   { to: "/", key: "mobile.home", icon: "⌂", end: true },
   { to: "/batteries", key: "mobile.assets", icon: "▣" },
   { to: "/inspections", key: "mobile.inspections", icon: "✓" },
   { to: "/change-password", key: "mobile.account", icon: "◉" },
 ];
+
+function EnergyNavIcon({ kind }: { kind: string }) {
+  const common = {
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.9,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+  };
+  if (kind === "overview") {
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true" {...common}>
+        <path d="M4 11.2 12 4.5l8 6.7" />
+        <path d="M6.5 10.2V19h11v-8.8" />
+        <path d="M10.2 19v-4.6h3.6V19" />
+      </svg>
+    );
+  }
+  if (kind === "data") {
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true" {...common}>
+        <path d="M4 19h16" />
+        <path d="M7.5 19v-5.5M12 19V8M16.5 19v-8.5" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" {...common}>
+      <rect x="7" y="3.5" width="10" height="17" rx="2.2" />
+      <rect x="9.6" y="6.4" width="4.8" height="3.4" rx="0.9" />
+      <path d="M9.6 13.2h4.8M9.6 16h4.8" />
+    </svg>
+  );
+}
 
 const pageKeys: Record<string, string> = {
   "/": "nav.overview",
@@ -115,6 +155,7 @@ export function Layout() {
         : access?.can_write
           ? "technician"
           : "viewer";
+  const isEnergyRoute = location.pathname.startsWith("/energy");
   const realBatteries = summary?.real_batteries ?? 0;
   const demoBatteries = summary?.demo_batteries ?? 0;
   const dataMode = realBatteries > 0
@@ -244,15 +285,22 @@ export function Layout() {
         </main>
       </div>
 
-      <nav className="mobile-bottom-nav" aria-label={t("mobile.home")}>
-        {mobileNavItems.map((item) => (
+      <nav
+        className={`mobile-bottom-nav ${isEnergyRoute ? "is-energy" : ""}`}
+        aria-label={isEnergyRoute ? t("nav.energy") : t("mobile.home")}
+      >
+        {(isEnergyRoute ? energyNavItems : mobileNavItems).map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
             end={item.end}
             className={({ isActive }) => (isActive ? "mobile-nav-item active" : "mobile-nav-item")}
           >
-            <span className="mobile-nav-icon" aria-hidden="true">{item.icon}</span>
+            {isEnergyRoute ? (
+              <span className="mobile-nav-icon energy-nav-svg"><EnergyNavIcon kind={item.icon} /></span>
+            ) : (
+              <span className="mobile-nav-icon" aria-hidden="true">{item.icon}</span>
+            )}
             <span>{t(item.key)}</span>
           </NavLink>
         ))}

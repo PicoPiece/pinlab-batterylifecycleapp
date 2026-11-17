@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api } from "../../api";
+import { api, isAbortError } from "../../api";
 import { ErrorState, Loading } from "../../components/States";
 import { formatDateTime } from "../../format";
 import { EnergyScene } from "../components/EnergyScene";
@@ -19,14 +19,23 @@ export function InverterDetailPage() {
   const desktop = useIsDesktop();
   const reducedMotion = usePrefersReducedMotion();
 
+  const requestSeq = useRef(0);
+
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const seq = ++requestSeq.current;
     setLoading(true);
-    api.energyInverter(id)
-      .then((row) => active && setData(row))
-      .catch((err: Error) => active && setError(err.message))
-      .finally(() => active && setLoading(false));
-    return () => { active = false; };
+    api.energyInverter(id, controller.signal)
+      .then((row) => {
+        if (seq !== requestSeq.current) return;
+        setData(row);
+      })
+      .catch((err: Error) => {
+        if (isAbortError(err) || seq !== requestSeq.current) return;
+        setError(err.message);
+      })
+      .finally(() => { if (seq === requestSeq.current) setLoading(false); });
+    return () => controller.abort();
   }, [id]);
 
   if (error) return <ErrorState message={error} />;

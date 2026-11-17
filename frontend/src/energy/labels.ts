@@ -126,6 +126,11 @@ const EN = {
   modeIdle: "Idle",
   modeFault: "Fault",
   backupNotMetered: "Backup loads are not metered by this gateway",
+  justNow: "updated just now",
+  refreshing: "Refreshing",
+  secondsAgo: "s ago",
+  minutesAgo: "min ago",
+  offlineBanner: "Offline — showing the last downloaded readings. Changes will not refresh until the connection returns.",
 };
 
 const VI: typeof EN = {
@@ -252,6 +257,11 @@ const VI: typeof EN = {
   modeIdle: "Chờ",
   modeFault: "Sự cố",
   backupNotMetered: "Tải dự phòng không được gateway này đo",
+  justNow: "vừa cập nhật",
+  refreshing: "Đang cập nhật",
+  secondsAgo: "giây trước",
+  minutesAgo: "phút trước",
+  offlineBanner: "Ngoại tuyến — đang hiển thị dữ liệu tải gần nhất. Số liệu sẽ không cập nhật cho tới khi có kết nối.",
 };
 
 export function useEnergyLabels() {

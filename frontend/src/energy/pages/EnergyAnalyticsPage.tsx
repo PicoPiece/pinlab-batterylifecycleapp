@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Area, AreaChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
-import { api } from "../../api";
-import { EmptyState, ErrorState, Loading } from "../../components/States";
+import { api, isAbortError } from "../../api";
+import { EmptyState, ErrorState } from "../../components/States";
 import { formatInZone, zoneLabel } from "../format";
+import { EnergySkeleton } from "../components/EnergySkeleton";
 import { useEnergyLabels } from "../labels";
 import type { AnalyticsResponse, Period } from "../types";
 
@@ -34,15 +35,25 @@ export function EnergyAnalyticsPage() {
     }).catch((err: Error) => setError(err.message));
   }, []);
 
+  const requestSeq = useRef(0);
+
   useEffect(() => {
     if (!siteId) return;
-    let active = true;
+    const controller = new AbortController();
+    const seq = ++requestSeq.current;
     setLoading(true);
-    api.energyAnalytics(siteId, period)
-      .then((row) => { if (active) { setData(row); setError(""); } })
-      .catch((err: Error) => { if (active) setError(err.message); })
-      .finally(() => active && setLoading(false));
-    return () => { active = false; };
+    api.energyAnalytics(siteId, period, controller.signal)
+      .then((row) => {
+        if (seq !== requestSeq.current) return;
+        setData(row);
+        setError("");
+      })
+      .catch((err: Error) => {
+        if (isAbortError(err) || seq !== requestSeq.current) return;
+        setError(err.message);
+      })
+      .finally(() => { if (seq === requestSeq.current) setLoading(false); });
+    return () => controller.abort();
   }, [siteId, period]);
 
   const split = useMemo(() => {
@@ -97,7 +108,7 @@ export function EnergyAnalyticsPage() {
         ))}
       </div>
 
-      {loading && !data ? <Loading label={L.loading} /> : null}
+      {loading && !data ? <EnergySkeleton hero={false} /> : null}
       {data && data.series.length === 0 ? <EmptyState title={L.noData} /> : null}
 
       {data && data.series.length > 0 ? (

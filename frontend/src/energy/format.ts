@@ -34,3 +34,10 @@ export function formatTimeInZone(iso: string | null | undefined, timeZone: strin
     return date.toLocaleTimeString();
   }
 }
+
+/** Human freshness for mobile: "just now", "12s ago", "4 min ago". */
+export function freshnessLabel(seconds: number, labels: { justNow: string; secondsAgo: string; minutesAgo: string }): string {
+  if (seconds < 5) return labels.justNow;
+  if (seconds < 60) return `${seconds} ${labels.secondsAgo}`;
+  return `${Math.round(seconds / 60)} ${labels.minutesAgo}`;
+}

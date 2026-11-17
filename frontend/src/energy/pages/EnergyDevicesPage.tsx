@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../../api";
+import { api, isAbortError } from "../../api";
 import { EmptyState, ErrorState, Loading } from "../../components/States";
+import { EnergySkeleton } from "../components/EnergySkeleton";
 import { useEnergyLabels } from "../labels";
 import type { EnergyDevice } from "../types";
 
@@ -37,12 +38,13 @@ export function EnergyDevicesPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    const controller = new AbortController();
     let active = true;
-    api.energyDevices()
-      .then((rows) => active && setDevices(rows))
-      .catch((err: Error) => active && setError(err.message))
-      .finally(() => active && setLoading(false));
-    return () => { active = false; };
+    api.energyDevices(controller.signal)
+      .then((rows) => { if (active) setDevices(rows); })
+      .catch((err: Error) => { if (active && !isAbortError(err)) setError(err.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; controller.abort(); };
   }, []);
 
   const [showAllFleet, setShowAllFleet] = useState(false);
@@ -53,7 +55,7 @@ export function EnergyDevicesPage() {
   }, [devices]);
 
   if (error) return <ErrorState message={error} />;
-  if (loading) return <Loading />;
+  if (loading) return <EnergySkeleton hero={false} />;
 
   return (
     <section className="energy-page">
