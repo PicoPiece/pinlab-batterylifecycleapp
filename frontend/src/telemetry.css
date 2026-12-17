@@ -1033,3 +1033,56 @@
   .diagnostics-simple-footer { align-items: flex-start; flex-direction: column; }
   .diagnostics-simple-footer .btn { width: 100%; justify-content: center; }
 }
+
+/* Mission 021 — Gateway/BMS identity on the Battery Passport */
+.device-identity-card {
+  min-width: 0;
+}
+
+.device-identity-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 18px;
+  margin: 0;
+}
+
+.device-identity-grid > div {
+  min-width: 0;
+}
+
+.device-identity-grid dt {
+  color: var(--muted);
+  font-size: 0.58rem;
+  font-weight: 850;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.device-identity-grid dd {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.device-identity-meta {
+  display: flex;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 0.66rem;
+}
+
+.device-identity-meta b {
+  color: var(--text);
+  font-weight: 750;
+}
+
+@media (max-width: 820px) {
+  .device-identity-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .device-identity-grid { grid-template-columns: 1fr; }
+}

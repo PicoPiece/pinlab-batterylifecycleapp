@@ -1,12 +1,21 @@
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.authorization import AccessContext, get_access_context
 from app.database import get_db
 from app.routers.batteries import get_battery_or_404
-from app.schemas import DiagnosticEvidenceRead, TelemetryHistoryRead, TelemetryLatestRead
+from app.device_identity import device_identity
+from app.presence import PresenceConflict, update_presence
+from app.schemas import (
+    BatteryPresenceRead,
+    BatteryPresenceUpdate,
+    DeviceIdentityRead,
+    DiagnosticEvidenceRead,
+    TelemetryHistoryRead,
+    TelemetryLatestRead,
+)
 from app.telemetry import diagnostic_evidence, history_telemetry, latest_telemetry
 
 router = APIRouter(prefix="/batteries", tags=["telemetry"])
@@ -20,6 +29,36 @@ def get_latest_telemetry(
 ) -> TelemetryLatestRead:
     battery = get_battery_or_404(db, battery_id, ctx)
     return latest_telemetry(db, battery)
+
+
+@router.get("/{battery_id}/device-identity", response_model=DeviceIdentityRead)
+def get_device_identity(
+    battery_id: int,
+    db: Session = Depends(get_db),
+    ctx: AccessContext = Depends(get_access_context),
+) -> DeviceIdentityRead:
+    battery = get_battery_or_404(db, battery_id, ctx)
+    return device_identity(db, battery)
+
+
+@router.post("/{battery_id}/presence", response_model=BatteryPresenceRead)
+def set_battery_presence(
+    battery_id: int,
+    payload: BatteryPresenceUpdate,
+    db: Session = Depends(get_db),
+    ctx: AccessContext = Depends(get_access_context),
+) -> BatteryPresenceRead:
+    battery = get_battery_or_404(db, battery_id, ctx)
+    try:
+        return update_presence(
+            db,
+            battery=battery,
+            user_id=ctx.user.id,
+            session_id=payload.session_id,
+            active=payload.active,
+        )
+    except PresenceConflict as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
 
 @router.get("/{battery_id}/telemetry/history", response_model=TelemetryHistoryRead)

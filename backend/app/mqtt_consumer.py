@@ -15,10 +15,17 @@ import paho.mqtt.client as mqtt
 
 from app.config import settings
 from app.database import SessionLocal
-from app.mqtt.ingest import GatewayRejected, PayloadRejected, ingest_telemetry
+from app.mqtt.ingest import (
+    GatewayRejected,
+    PayloadRejected,
+    ingest_identity,
+    ingest_telemetry,
+)
 
 TOPIC_PATTERN = re.compile(r"^pinlab/v1/gateways/([^/]+)/telemetry$")
+IDENTITY_TOPIC_PATTERN = re.compile(r"^pinlab/v1/gateways/([^/]+)/identity$")
 TOPIC_FILTER = "pinlab/v1/gateways/+/telemetry"
+IDENTITY_TOPIC_FILTER = "pinlab/v1/gateways/+/identity"
 QOS = 1
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -29,8 +36,8 @@ def _on_connect(client, userdata, flags, reason_code, properties):
     if reason_code != 0:
         logger.error("MQTT connection failed reason=%s", reason_code)
         return
-    client.subscribe(TOPIC_FILTER, qos=QOS)
-    logger.info("MQTT subscribed topic=%s qos=%s", TOPIC_FILTER, QOS)
+    client.subscribe([(TOPIC_FILTER, QOS), (IDENTITY_TOPIC_FILTER, QOS)])
+    logger.info("MQTT subscribed topic=%s topic=%s qos=%s", TOPIC_FILTER, IDENTITY_TOPIC_FILTER, QOS)
 
 
 def _on_disconnect(client, userdata, flags, reason_code, properties):
@@ -38,11 +45,12 @@ def _on_disconnect(client, userdata, flags, reason_code, properties):
 
 
 def _on_message(client, userdata, message):
+    identity_match = IDENTITY_TOPIC_PATTERN.match(message.topic)
     match = TOPIC_PATTERN.match(message.topic)
-    if not match:
+    if not identity_match and not match:
         logger.warning("Ignoring unauthorized topic")
         return
-    gateway_id = match.group(1)
+    gateway_id = (identity_match or match).group(1)
     if len(message.payload) > settings.mqtt_max_payload_bytes:
         logger.warning("Rejected oversized payload gateway=%s bytes=%s", gateway_id, len(message.payload))
         return
@@ -51,6 +59,26 @@ def _on_message(client, userdata, message):
     except (UnicodeDecodeError, json.JSONDecodeError):
         logger.warning("Rejected non-JSON payload gateway=%s", gateway_id)
         return
+
+    if identity_match:
+        try:
+            with SessionLocal() as db:
+                result = ingest_identity(db, topic_gateway_id=gateway_id, payload=payload)
+        except (GatewayRejected, PayloadRejected) as exc:
+            logger.warning("Rejected identity gateway=%s reason=%s", gateway_id, exc)
+            return
+        except Exception:
+            logger.exception("Identity persistence failed gateway=%s", gateway_id)
+            return
+        logger.info(
+            "Identity stored gateway=%s gateway_identity_id=%s bms_identity_id=%s last_seen=%s",
+            result.gateway_id,
+            result.gateway_identity_id,
+            result.bms_identity_id,
+            result.last_seen_at.isoformat(),
+        )
+        return
+
     try:
         with SessionLocal() as db:
             result = ingest_telemetry(

@@ -21,7 +21,7 @@ services:
     cpus: 1.0
 
   backend:
-    image: pinlab-app-backend:${APP_IMAGE_TAG:-latest}
+    image: pinlab-app-backend:${BACKEND_IMAGE_TAG:-${APP_IMAGE_TAG:-latest}}
     build:
       context: ./backend
     restart: unless-stopped
@@ -37,6 +37,15 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      MQTT_BROKER_HOST: ${MQTT_BROKER_HOST:-pinlab-mqtt-dev-broker-1}
+      MQTT_BROKER_PORT: ${MQTT_BROKER_PORT:-1883}
+      MQTT_TRANSPORT: ${MQTT_TRANSPORT:-tcp}
+      MQTT_TLS: ${MQTT_TLS:-false}
+      MQTT_COMMAND_CLIENT_ID: ${MQTT_COMMAND_CLIENT_ID:-pinlab-prod-command}
+      MQTT_COMMAND_USERNAME: ${MQTT_COMMAND_USERNAME:-}
+      MQTT_COMMAND_PASSWORD: ${MQTT_COMMAND_PASSWORD:-}
+      BATTERY_VIEW_LEASE_SECONDS: ${BATTERY_VIEW_LEASE_SECONDS:-45}
+      BATTERY_VIEW_HEARTBEAT_SECONDS: ${BATTERY_VIEW_HEARTBEAT_SECONDS:-15}
     volumes:
       - pinlab_app_uploads:/data/uploads
     depends_on:
@@ -44,6 +53,7 @@ services:
         condition: service_healthy
     networks:
       - appnet
+      - mqtt
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/v1/health"]
       interval: 15s
@@ -54,7 +64,7 @@ services:
     cpus: 1.0
 
   frontend:
-    image: pinlab-app-frontend:${APP_IMAGE_TAG:-latest}
+    image: pinlab-app-frontend:${FRONTEND_IMAGE_TAG:-${APP_IMAGE_TAG:-latest}}
     build:
       context: ./frontend
     restart: unless-stopped
@@ -81,3 +91,6 @@ volumes:
 networks:
   appnet:
     name: pinlab-app-network
+  mqtt:
+    external: true
+    name: pinlab-mqtt-dev-net

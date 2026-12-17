@@ -3,6 +3,8 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ApiError, api } from "../api";
 import { useAuth } from "../auth";
 import { useI18n } from "../i18n";
+import { BatteryPresence } from "../components/BatteryPresence";
+import { DeviceIdentityCard } from "../components/DeviceIdentityCard";
 import { SpecBadge, StatusBadge } from "../components/StatusBadge";
 import { EmptyState, ErrorState, Loading } from "../components/States";
 import { formatBytes, formatDate, formatDateTime, formatNumber } from "../format";
@@ -209,6 +211,7 @@ export function BatteryDetailPage() {
 
   return (
     <div className="stack-lg">
+      <BatteryPresence batteryId={battery.id} />
       <Link className="back-link" to="/batteries">← {t("passport.back")}</Link>
 
       <div className="detail-head">
@@ -374,6 +377,13 @@ export function BatteryDetailPage() {
           ) : null}
         </section>
       </div>
+
+      <DeviceIdentityCard
+        batteryId={battery.id}
+        gatewayId={telemetry?.gateway?.gateway_id ?? null}
+        connectivity={gatewayStatus}
+        telemetryLastSeenAt={telemetrySample?.received_at ?? null}
+      />
 
       <div className="passport-tabs" role="tablist" aria-label={t("passport.title")}>
         {TABS.map((tab) => (

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "gateway_id": "GW-000001",
+  "identity_source": "gateway_boot",
+  "last_seen": "2026-11-16T10:00:00Z",
+  "gateway": {
+    "mac": "AA:BB:CC:DD:EE:01",
+    "hardware_model": "Waveshare ESP32-S3-RS485-CAN",
+    "hardware_revision": "rev-A",
+    "firmware_version": "0.6.0",
+    "firmware_commit": "abc1234"
+  },
+  "connected_device": {
+    "type": "BMS",
+    "serial_number": "BMS-SERIAL-001",
+    "hardware_version": "P16S100A-HW",
+    "firmware_version": "BMS-1.2.3",
+    "protocol": "PYLON_485"
+  }
+}

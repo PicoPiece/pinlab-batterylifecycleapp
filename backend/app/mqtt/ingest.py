@@ -7,12 +7,19 @@ from sqlalchemy.orm import Session
 
 from app.models import (
     Battery,
+    BmsIdentity,
     Gateway,
     GatewayBatteryAssignment,
+    GatewayIdentity,
     Organization,
     TelemetrySample,
 )
-from app.mqtt.contract import TelemetryValidationError, validate_payload
+from app.mqtt.contract import (
+    IdentityValidationError,
+    TelemetryValidationError,
+    validate_identity_payload,
+    validate_payload,
+)
 
 
 class GatewayRejected(ValueError):
@@ -29,6 +36,31 @@ class IngestResult:
     sample_id: int
     battery_id: int
     gateway_id: str
+
+
+@dataclass(frozen=True)
+class IdentityIngestResult:
+    status: str
+    gateway_id: str
+    gateway_identity_id: int
+    bms_identity_id: int
+    last_seen_at: datetime
+
+
+def _clean(value: object) -> str | None:
+    """Keep unknown values unknown instead of inventing a value."""
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    return value or None
+
+
+def _apply_identity_fields(target, values: dict, fields: tuple[str, ...]) -> None:
+    """Update only values that are present; never overwrite known values with null."""
+    for field in fields:
+        value = _clean(values.get(field))
+        if value is not None:
+            setattr(target, field, value)
 
 
 def _resolve_assignment(
@@ -147,3 +179,102 @@ def ingest_telemetry(
             return IngestResult("duplicate", duplicate.id, duplicate.battery_id, gateway.gateway_id)
         raise
     return IngestResult("stored", sample.id, sample.battery_id, gateway.gateway_id)
+
+
+def ingest_identity(
+    db: Session,
+    *,
+    topic_gateway_id: str,
+    payload: object,
+    received_at: datetime | None = None,
+) -> IdentityIngestResult:
+    """Validate and upsert gateway + connected-BMS identity.
+
+    Identity is separate from telemetry and from the Battery Passport. Unknown
+    fields remain NULL and are displayed as Unknown by the Web App.
+    """
+    try:
+        normalized = validate_identity_payload(payload, topic_gateway_id=topic_gateway_id)
+    except IdentityValidationError as exc:
+        raise PayloadRejected(str(exc)) from exc
+
+    if normalized["gateway_id"] != topic_gateway_id:
+        raise GatewayRejected("Topic gateway_id does not match payload gateway_id")
+
+    gateway = db.scalar(
+        select(Gateway).where(
+            Gateway.gateway_id == topic_gateway_id,
+            Gateway.is_active.is_(True),
+        )
+    )
+    if not gateway:
+        raise GatewayRejected("Unknown or disabled gateway")
+    organization = db.get(Organization, gateway.organization_id)
+    if not organization or not organization.is_active:
+        raise GatewayRejected("Gateway organization is unavailable")
+
+    seen_at = normalized["last_seen_at"] or received_at or datetime.now(timezone.utc)
+    gateway_values = normalized.get("gateway") or {}
+    device_values = normalized.get("connected_device") or {}
+
+    gateway_identity = db.scalar(
+        select(GatewayIdentity).where(GatewayIdentity.gateway_id == gateway.id)
+    )
+    if gateway_identity is None:
+        gateway_identity = GatewayIdentity(gateway_id=gateway.id, raw_payload=payload)
+        db.add(gateway_identity)
+        db.flush()
+    _apply_identity_fields(
+        gateway_identity,
+        gateway_values,
+        ("mac", "hardware_model", "hardware_revision", "firmware_version", "firmware_commit"),
+    )
+    identity_source = _clean(normalized.get("identity_source"))
+    if identity_source is not None:
+        gateway_identity.identity_source = identity_source
+    gateway_identity.last_seen_at = seen_at
+    gateway_identity.raw_payload = payload
+
+    serial_number = _clean(device_values.get("serial_number"))
+    bms_identity = None
+    if serial_number is not None:
+        bms_identity = db.scalar(
+            select(BmsIdentity).where(BmsIdentity.serial_number == serial_number)
+        )
+    if bms_identity is None:
+        bms_identity = db.scalar(
+            select(BmsIdentity).where(BmsIdentity.gateway_id == gateway.id)
+        )
+    if bms_identity is None:
+        bms_identity = BmsIdentity(gateway_id=gateway.id, raw_payload=payload)
+        db.add(bms_identity)
+        db.flush()
+    elif bms_identity.gateway_id != gateway.id:
+        bms_identity.gateway_id = gateway.id
+    _apply_identity_fields(
+        bms_identity,
+        device_values,
+        ("serial_number", "hardware_version", "firmware_version", "protocol"),
+    )
+    device_type = _clean(device_values.get("type"))
+    if device_type is not None:
+        bms_identity.device_type = device_type
+    if identity_source is not None:
+        bms_identity.identity_source = identity_source
+    bms_identity.last_seen_at = seen_at
+    bms_identity.raw_payload = payload
+
+    try:
+        db.commit()
+        db.refresh(gateway_identity)
+        db.refresh(bms_identity)
+    except IntegrityError:
+        db.rollback()
+        raise
+    return IdentityIngestResult(
+        status="stored",
+        gateway_id=gateway.gateway_id,
+        gateway_identity_id=gateway_identity.id,
+        bms_identity_id=bms_identity.id,
+        last_seen_at=seen_at,
+    )

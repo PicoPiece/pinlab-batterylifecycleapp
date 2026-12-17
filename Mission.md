@@ -1,6 +1,6 @@
 # PinLab Mission Register — Battery Lifecycle App
 
-**Last updated:** 2026-11-10 (+07)
+**Last updated:** 2026-11-16 (+07)
 **Repository:** `PicoPiece/pinlab-batterylifecycleapp`
 **Default remote branch for this work:** `main`
 **Overall project report:** `docs/PINLAB_PROJECT_STATUS_2026-11-09.md`
@@ -233,7 +233,9 @@
   `docs/ACCESS_ADMINISTRATION_2026-11-09.md`,
   `docs/OPENPROJECT_STATUS_2026-11-09.md`,
   `docs/MISSION019A_RBAC_UX.md`,
-  `docs/MISSION019A_PRODUCTION_DEPLOYMENT.md`, `docs/mission019a/`.
+  `docs/MISSION019A_PRODUCTION_DEPLOYMENT.md`, `docs/mission019a/`,
+  `docs/MISSION021_SERVER_INTEGRATION.md`,
+  `docs/MQTT_DEVICE_IDENTITY_PRESENCE_V1.md`.
 - Project management: `ProjectManagement/MVP-Closure/`,
   `ProjectManagement/Mission004-CTO/`, `ProjectManagement/Mission005-QA/`,
   `ProjectManagement/Mission008A-Design/`, `Mission008B-QA/`,
@@ -428,3 +430,17 @@
 - Production E2E: Mission 019A 5/5, Mission 018.2 5/5, Mission 018.1 4/4, Mission 018 12/12; 0 console errors; 360/390/430px no overflow.
 - Latest API row matched PostgreSQL `14914`; MQTT ingestion continued across cutover without gaps. Preview stopped; temporary certificate/key removed.
 - Application-only rollback to frontend `rc-933d8d6` is prepared; database restore/downgrade and telemetry deletion are not part of rollback.
+
+### Mission 021 — Device Identity + Dynamic Battery Telemetry
+
+- **Project:** BatteryLifecycleApp / Server Integration
+- **Scope:** Gateway/BMS identity ingestion and Battery Detail screen-presence sampling control.
+- **Status:** **PARTIAL — implementation and simulated integration PASS; real ESP32/firmware E2E BLOCKED.**
+- **Branches:** `mission-021-backend`, `mission-021-web`
+- **Base:** `8a072be` (`main`)
+- **Evidence:** `docs/MISSION021_SERVER_INTEGRATION.md`, `docs/MISSION021_MQTT_DELIVERY_INVESTIGATION.md`, `docs/MISSION021_INTEGRATION_EVIDENCE.md`, `docs/MQTT_DEVICE_IDENTITY_PRESENCE_V1.md`, `backend/app/mqtt/schema/identity-v1.schema.json`.
+- **Database:** additive migration `b2c3d4e5f6a7` (development only; not applied to production).
+- **Identity:** separate GatewayIdentity and BmsIdentity records; nullable unknown fields; authorized battery identity endpoint; Battery Detail card.
+- **Presence:** unique viewer session, 15-second heartbeat, 45-second lease field, multi-viewer aggregation, active=false on hide/unmount/pagehide, single reusable backend MQTT publisher.
+- **Tests:** backend 71 passed; web 23 passed; frontend build PASS; Alembic upgrade PASS; simulated MQTT identity and command delivery PASS.
+- **Blockers:** current firmware does not publish identity or subscribe commands; production broker ACL/credential lacks command/identity permissions; both require separate operator/firmware work. No production deployment or ACL change.

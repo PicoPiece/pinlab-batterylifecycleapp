@@ -21,3 +21,4 @@ backups/
 uploads/
 artifacts/
 .DS_Store
+frontend/node_modules
