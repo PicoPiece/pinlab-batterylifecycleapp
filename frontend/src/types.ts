@@ -359,6 +359,49 @@ export interface TelemetryLatest {
   server_time: string;
 }
 
+export interface GatewayIdentity {
+  mac: string | null;
+  hardware_model: string | null;
+  hardware_revision: string | null;
+  firmware_version: string | null;
+  firmware_commit: string | null;
+  identity_source: string | null;
+  last_seen_at: string | null;
+}
+
+export interface BmsIdentity {
+  serial_number: string | null;
+  device_type: string | null;
+  hardware_version: string | null;
+  firmware_version: string | null;
+  protocol: string | null;
+  identity_source: string | null;
+  last_seen_at: string | null;
+}
+
+export interface DeviceIdentity {
+  battery_id: number;
+  asset_id: string;
+  gateway_id: string | null;
+  battery_slot: number | null;
+  gateway: GatewayIdentity | null;
+  bms: BmsIdentity | null;
+  last_seen_at: string | null;
+  identity_source: string | null;
+}
+
+export interface BatteryPresenceResponse {
+  battery_id: number;
+  session_id: string;
+  active: boolean;
+  viewer_count: number;
+  gateway_id: string | null;
+  published: boolean;
+  reason: string | null;
+  lease_seconds: number;
+  heartbeat_seconds: number;
+}
+
 export interface TelemetryPackPoint {
   measured_at: string;
   pack_voltage_v: number;

@@ -5,7 +5,9 @@ import type {
   Battery,
   BatteryAssignment,
   BatteryPortfolioItem,
+  BatteryPresenceResponse,
   DashboardSummary,
+  DeviceIdentity,
   Inspection,
   InspectionSummary,
   LifecycleEvent,
@@ -129,6 +131,18 @@ export const api = {
   },
   telemetryEvidence: (batteryId: number, range: TelemetryRange, signal?: AbortSignal) =>
     request<DiagnosticEvidence>(`/batteries/${batteryId}/telemetry/evidence?range=${range}`, { signal }),
+  deviceIdentity: (batteryId: number, signal?: AbortSignal) =>
+    request<DeviceIdentity>(`/batteries/${batteryId}/device-identity`, { signal }),
+  setBatteryPresence: (
+    batteryId: number,
+    payload: { session_id: string; active: boolean },
+    keepalive = false,
+  ) =>
+    request<BatteryPresenceResponse>(`/batteries/${batteryId}/presence`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+      keepalive,
+    }),
 
   getMeasurements: (batteryId: number, pageSize = 100) =>
     request<Page<Measurement>>(`/batteries/${batteryId}/measurements?page_size=${pageSize}`),
