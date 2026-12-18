@@ -53,7 +53,8 @@ try {
   assert.equal(await page.locator(".telemetry-cell-button").count(), 16);
   const cellResponsePromise = page.waitForResponse((response) => response.url().includes("include_cells=true") && response.status() === 200, { timeout: 60000 });
   await page.locator(".telemetry-cell-controls .telemetry-segment button").nth(1).click();
-  await cellResponsePromise;
+  const cellResponse = await cellResponsePromise;
+  const historyData = await cellResponse.json();
   await page.waitForTimeout(700);
 
   const mainChart = page.locator(".telemetry-cell-charts .telemetry-chart-card").first();
@@ -96,10 +97,33 @@ try {
   const tooltipText = await tooltip.innerText();
   assert.match(tooltipText, /Cell 01|Ô 01/);
   assert.match(tooltipText, /Cell 16|Ô 16/);
-  assert.match(tooltipText, /3\.278|3,278/);
+  const tooltipRows = await tooltip.locator(".telemetry-tooltip-row").evaluateAll((rows) =>
+    rows.map((row) => ({
+      name: (row.querySelector(".telemetry-tooltip-name")?.textContent ?? "").trim(),
+      value: (row.querySelector("b")?.textContent ?? "").replace(/\s*mV\s*$/i, "").trim(),
+    }))
+  );
+  assert.equal(tooltipRows.length, 16, "tooltip should list all 16 cell voltages");
+  const displayed = tooltipRows.map((row) => {
+    const match = row.name.match(/Cell\s*(\d+)|Ô\s*(\d+)/i);
+    return { index: Number(match?.[1] ?? match?.[2]) - 1, value: row.value };
+  });
+  assert.ok(displayed.every((row) => row.index >= 0 && row.index < 16), "tooltip cell labels should map to Cell 01..16");
+  const historyCells = historyData.cells ?? [];
+  assert.ok(historyCells.length > 0, "telemetry history response should contain cell points");
+  const formatMatches = (value, text) =>
+    ["vi-VN", "en-US"].some((locale) =>
+      new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value) === text
+    );
+  const matchesHistoryPoint = historyCells.some((point) =>
+    displayed.every(({ index, value }) =>
+      typeof point.avg_mv?.[index] === "number" && formatMatches(point.avg_mv[index], value)
+    )
+  );
+  assert.ok(matchesHistoryPoint, "tooltip voltage values should match one telemetry history point");
   assert.match(tooltipText, /mức điện áp|voltage levels|cells at|cell cùng/);
   await tooltip.screenshot({ path: path.join(screenshotDir, "tooltip-all-cells.png") });
-  pass("Synchronized cell tooltip", "all visible cell IDs and duplicate-value explanation shown");
+  pass("Synchronized cell tooltip", "16 cell values match the loaded telemetry history point; duplicate explanation shown");
 
   // Optional relative mode preserves absolute values in the tooltip.
   const relativeToggle = page.locator(".telemetry-toggle").filter({ hasText: /So với TB|Relative to avg/ });
