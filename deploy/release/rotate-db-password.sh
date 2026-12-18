@@ -16,8 +16,8 @@
 # Preconditions: a verified pg_dump exists (see RELEASE-MANIFEST.md).
 set -euo pipefail
 
-APP=/home/picopiece/PinLab/Projects/BatteryLifecycleApp
-REL=/home/picopiece/PinLab/worktrees/pinlab-release-m021a
+APP="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+REL="$APP/deploy/release"
 DB_CT=pinlab-app-db-1
 ROLE=pinlab
 DBNAME=pinlab
@@ -41,7 +41,7 @@ case "$MODE" in
     say " 2. back up $APP/.env (mode 600)"
     say " 3. ALTER ROLE $ROLE PASSWORD '<from file>' via psql stdin"
     say " 4. rewrite POSTGRES_PASSWORD in $APP/.env atomically"
-    say " 5. recreate backend (compose) and MQTT consumer (manifest) with the new credential"
+    say " 5. recreate backend, frontend, and MQTT consumer with the new credential"
     say " 6. verify: backend health, DB connectivity, telemetry rows, identity API"
     say "rollback: ./rotate-db-password.sh --rollback"
     exit 0;;
@@ -63,7 +63,7 @@ PY
     docker exec -i "$DB_CT" psql -U "$ROLE" -d postgres -v ON_ERROR_STOP=1 < "$TMP" >/dev/null
     rm -f "$TMP"
     cp -p "$BACKUP" "$APP/.env"
-    "$REL/deploy/release/restart-app.sh"
+    "$REL/restart-app.sh"
     say "rollback applied"
     exit 0;;
   *) say "usage: $0 --dry-run | --new-password-file FILE | --rollback"; exit 2;;
@@ -106,7 +106,7 @@ print("  .env updated (mode 600)")
 PY
 
 say "== restart application services =="
-"$REL/deploy/release/restart-app.sh"
+"$REL/restart-app.sh"
 
 say "== verify =="
 sleep 15
