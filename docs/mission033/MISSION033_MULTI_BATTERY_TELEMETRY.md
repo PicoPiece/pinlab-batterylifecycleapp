@@ -4,7 +4,7 @@
 **Repository:** `BatteryLifecycleApp`
 **Branch:** `mission-033-multi-battery-telemetry` (base `main` @ `5aecb98`)
 **Contract:** `multi-battery-telemetry-v1` (reuses `telemetry-v1` unchanged)
-**Status:** implemented, deployed as `rc-<commit>`, E2E PASS — owner acceptance pending.
+**Status:** implemented, deployed as `rc-c917fff`, E2E PASS — owner acceptance pending.
 
 ## 1. Scope
 
@@ -79,12 +79,13 @@ The wire format was not changed: `telemetry-v1` already carries
 
 ## 4. Deployment (2026-12-19, prototype release)
 
-- Built images from the mission branch:
-  - backend/consumer `pinlab-app-backend:rc-05214ab` (same commit continues to
-    include backend changes at `05214ab`), frontend rebuilt at the final commit.
+- Built images from the mission branch at code commit `c917fff`:
+  `pinlab-app-backend:rc-c917fff`, `pinlab-app-frontend:rc-c917fff`,
+  `pinlab-app-mqtt-consumer:rc-c917fff` (same backend image tag).
 - Updated canonical `BatteryLifecycleApp/.env` image tags; ran
   `deploy/release/restart-app.sh` with preflight validation. Containers
-  recreated healthy; no DB migration.
+  recreated healthy; no DB migration. Final full suites: backend 84 passed,
+  frontend 29 passed + production build PASS.
 - Previous release `rc-129d65c` images retained for rollback:
   ```bash
   cd /home/picopiece/PinLab/Projects/BatteryLifecycleApp
