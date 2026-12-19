@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ApiError, api } from "../api";
 import { useI18n } from "../i18n";
 import { EmptyState, ErrorState, Loading } from "../components/States";
+import { PackPresence } from "../components/PackPresence";
 import { formatDateTime, formatNumber } from "../format";
 import { TelemetryChart } from "../components/telemetry/TelemetryCharts";
 import {
@@ -190,6 +191,7 @@ export function LivePacksPage() {
 
   return (
     <div className="stack-lg live-packs-page">
+      <PackPresence batteryIds={sortedPacks.map((pack) => pack.battery_id)} />
       <div className="page-intro">
         <div>
           <span className="eyebrow">{t("live.kicker")}</span>
