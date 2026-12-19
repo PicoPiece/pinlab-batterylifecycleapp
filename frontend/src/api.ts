@@ -122,6 +122,10 @@ export const api = {
 
   latestTelemetry: (batteryId: number, signal?: AbortSignal) =>
     request<TelemetryLatest>(`/batteries/${batteryId}/telemetry/latest`, { signal }),
+  telemetryPacks: (signal?: AbortSignal, gatewayId?: string) => {
+    const query = gatewayId ? `?gateway_id=${encodeURIComponent(gatewayId)}` : "";
+    return request<TelemetryLatest[]>(`/telemetry/packs${query}`, { signal });
+  },
   telemetryHistory: (batteryId: number, range: TelemetryRange, options: { includeCells?: boolean; signal?: AbortSignal } = {}) => {
     const includeCells = options.includeCells ?? true;
     return request<TelemetryHistory>(

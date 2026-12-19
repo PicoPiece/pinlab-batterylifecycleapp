@@ -9,6 +9,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { InspectionPage } from "./pages/InspectionPage";
 import { InspectionDetailPage } from "./pages/InspectionDetailPage";
 import { InspectionsPage } from "./pages/InspectionsPage";
+import { LivePacksPage } from "./pages/LivePacksPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MonitoringPage } from "./pages/MonitoringPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
@@ -38,6 +39,7 @@ export default function App() {
         <Route path="/inspections" element={<InspectionsPage />} />
         <Route path="/inspections/:id" element={<InspectionDetailPage />} />
         <Route path="/warranty" element={<WarrantyPage />} />
+        <Route path="/live" element={<LivePacksPage />} />
         <Route path="/monitoring" element={<MonitoringPage />} />
         <Route path="/users" element={<RequireAccess><UsersPage /></RequireAccess>} />
         <Route path="*" element={<NotFoundPage />} />

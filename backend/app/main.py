@@ -21,6 +21,7 @@ from app.routers import (
     lifecycle,
     measurements,
     telemetry,
+    telemetry_fleet,
     users,
 )
 
@@ -96,6 +97,7 @@ app.include_router(assignments.router, prefix="/api/v1")
 app.include_router(batteries.router, prefix="/api/v1")
 app.include_router(measurements.router, prefix="/api/v1")
 app.include_router(telemetry.router, prefix="/api/v1")
+app.include_router(telemetry_fleet.router, prefix="/api/v1")
 app.include_router(inspections.router, prefix="/api/v1")
 app.include_router(lifecycle.router, prefix="/api/v1")
 app.include_router(attachments.router, prefix="/api/v1")

@@ -8,6 +8,7 @@ import type { DashboardSummary } from "../types";
 const navItems = [
   { to: "/", key: "nav.overview", end: true },
   { to: "/batteries", key: "nav.fleet" },
+  { to: "/live", key: "nav.live" },
   { to: "/inspections", key: "nav.inspections" },
   { to: "/warranty", key: "nav.warranty", preview: true },
   { to: "/monitoring", key: "nav.monitoring", preview: true },
@@ -24,6 +25,7 @@ const mobileNavItems = [
 const pageKeys: Record<string, string> = {
   "/": "nav.overview",
   "/batteries": "passport.title",
+  "/live": "nav.live",
   "/inspections": "nav.inspections",
   "/warranty": "nav.warranty",
   "/monitoring": "nav.monitoring",
