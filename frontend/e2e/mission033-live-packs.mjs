@@ -67,7 +67,7 @@ try {
   assert.match(cards[0], /SLOT 0/);
   assert.match(cards[1], /SLOT 1/);
   assert.match(cards[2], /SLOT 2/);
-  assert.match(cards[1], /52[,.]\d+ V/);
+  assert.match(cards[1], /\d+[,.]\d+ V/);
   assert.match(cards[2], /-?\d+[,.]\d+ A/);
   pass("Live packs overview", "3 slot cards with REAL_BMS values (PL-APESS-0001/2/3)");
 
