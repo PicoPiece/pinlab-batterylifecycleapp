@@ -288,6 +288,28 @@ def ingest_identity(
             row.identity_verified = bool(item.get("identity_verified"))
             row.last_seen_at = seen_at
             row.raw_payload = item
+            if row.identity_verified and row.serial_number:
+                assignment = db.scalar(
+                    select(GatewayBatteryAssignment)
+                    .where(
+                        GatewayBatteryAssignment.gateway_id == gateway.id,
+                        GatewayBatteryAssignment.battery_slot == slot,
+                        GatewayBatteryAssignment.unassigned_at.is_(None),
+                    )
+                    .order_by(
+                        GatewayBatteryAssignment.assigned_at.desc(),
+                        GatewayBatteryAssignment.id.desc(),
+                    )
+                    .limit(1)
+                )
+                if assignment is not None:
+                    assigned_battery = db.get(Battery, assignment.battery_id)
+                    if (
+                        assigned_battery is not None
+                        and not assigned_battery.is_deleted
+                        and not assigned_battery.serial_number
+                    ):
+                        assigned_battery.serial_number = row.serial_number
             slot_rows.append(row)
 
         try:

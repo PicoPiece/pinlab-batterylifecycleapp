@@ -80,6 +80,11 @@ def test_identity_v2_fixture_validates_and_ingests_three_slot_identities(db, map
     gateway_identity = db.scalar(select(GatewayIdentity))
     assert gateway_identity is not None
     assert gateway_identity.firmware_commit == "fixture-m035"
+    # Verified per-slot serials populate empty Passport serials.
+    serially_filled = list(db.scalars(select(Battery).order_by(Battery.id)).all())
+    assert [battery.serial_number for battery in serially_filled] == [
+        "315815320191P", "315815210248P", "315815320029P",
+    ]
 
 
 def test_identity_v2_api_returns_slot_specific_identity(admin_client, db, mapped_three_pack_gateway):
@@ -107,8 +112,12 @@ def test_identity_v2_api_returns_slot_specific_identity(admin_client, db, mapped
 
 
 def test_identity_v2_updates_and_preserves_existing_fields(db, mapped_three_pack_gateway):
-    gateway, _ = mapped_three_pack_gateway
+    gateway, batteries = mapped_three_pack_gateway
+    batteries[0].serial_number = "MANUAL-PACK-SERIAL"
+    db.commit()
     ingest_identity(db, topic_gateway_id=gateway.gateway_id, payload=payload())
+    db.refresh(batteries[0])
+    assert batteries[0].serial_number == "MANUAL-PACK-SERIAL"  # manual passport serial preserved
     updated = payload()
     updated["bms"][0]["serial"] = None
     updated["bms"][0]["identity_verified"] = False
