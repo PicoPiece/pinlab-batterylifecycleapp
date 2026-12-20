@@ -361,6 +361,11 @@ class BmsIdentityRead(BaseModel):
     protocol: str | None
     identity_source: str | None
     last_seen_at: datetime | None
+    model: str | None = None
+    software: str | None = None
+    ble_mac: str | None = None
+    rs485_address: int | None = None
+    identity_verified: bool | None = None
 
 
 class BatteryPresenceUpdate(BaseModel):

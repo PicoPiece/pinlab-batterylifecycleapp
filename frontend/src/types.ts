@@ -377,6 +377,11 @@ export interface BmsIdentity {
   protocol: string | null;
   identity_source: string | null;
   last_seen_at: string | null;
+  model?: string | null;
+  software?: string | null;
+  ble_mac?: string | null;
+  rs485_address?: number | null;
+  identity_verified?: boolean | null;
 }
 
 export interface DeviceIdentity {

@@ -79,11 +79,18 @@ export function DeviceIdentityCard({
         <div><dt>{t("passport.bmsSerial")}</dt><dd>{valueOrUnknown(bms?.serial_number, unknown)}</dd></div>
         <div><dt>{t("passport.bmsHwVersion")}</dt><dd>{valueOrUnknown(bms?.hardware_version, unknown)}</dd></div>
         <div><dt>{t("passport.bmsFwVersion")}</dt><dd>{valueOrUnknown(bms?.firmware_version, unknown)}</dd></div>
+        {bms?.model ? <div><dt>{t("passport.bmsModel")}</dt><dd>{bms.model}</dd></div> : null}
+        {bms?.software ? <div><dt>{t("passport.bmsSoftware")}</dt><dd>{bms.software}</dd></div> : null}
+        {bms?.ble_mac ? <div><dt>{t("passport.bmsBleMac")}</dt><dd>{bms.ble_mac}</dd></div> : null}
       </dl>
       <div className="device-identity-meta">
         <span><b>{t("passport.lastSeen")}</b> {lastSeen ? formatDateTime(lastSeen) : unknown}</span>
         {gateway?.hardware_model ? <span><b>{t("passport.gatewayModel")}</b> {gateway.hardware_model}</span> : null}
         {gateway?.firmware_commit ? <span><b>{t("passport.firmwareCommit")}</b> {gateway.firmware_commit}</span> : null}
+        {bms?.rs485_address ? <span><b>{t("passport.bmsRs485Address")}</b> {bms.rs485_address}</span> : null}
+        {typeof bms?.identity_verified === "boolean" ? (
+          <span><b>{t("passport.bmsIdentityVerified")}</b> {bms.identity_verified ? t("common.yes") : t("common.no")}</span>
+        ) : null}
         {identity?.identity_source ? <span><b>{t("passport.identitySource")}</b> {identity.identity_source}</span> : null}
       </div>
       {error ? <p className="muted small">{error}</p> : null}

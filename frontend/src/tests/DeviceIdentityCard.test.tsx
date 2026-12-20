@@ -43,6 +43,11 @@ describe("DeviceIdentityCard", () => {
         protocol: "PYLON_485",
         identity_source: "gateway_boot",
         last_seen_at: "2026-11-16T10:00:00Z",
+        model: "P16S200A",
+        software: "P16S200A-31581-2.30",
+        ble_mac: "24:86:02:6a:20:aa",
+        rs485_address: 2,
+        identity_verified: true,
       },
       last_seen_at: "2026-11-16T10:00:00Z",
       identity_source: "gateway_boot",
@@ -55,6 +60,9 @@ describe("DeviceIdentityCard", () => {
     expect(screen.getByText("BMS-1.2.3")).toBeTruthy();
     // MAC must be rendered (Mission 030 regression: it was missing from the card)
     expect(screen.getByText("28:84:85:87:db:ec")).toBeTruthy();
+    expect(screen.getByText("P16S200A")).toBeTruthy();
+    expect(screen.getByText("P16S200A-31581-2.30")).toBeTruthy();
+    expect(screen.getByText("24:86:02:6a:20:aa")).toBeTruthy();
     expect(screen.getAllByText("Chưa rõ").length).toBeGreaterThanOrEqual(2);
   });
 });

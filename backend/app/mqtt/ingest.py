@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.models import (
     Battery,
     BmsIdentity,
+    BmsSlotIdentity,
     Gateway,
     GatewayBatteryAssignment,
     GatewayIdentity,
@@ -45,6 +46,7 @@ class IdentityIngestResult:
     gateway_identity_id: int
     bms_identity_id: int
     last_seen_at: datetime
+    slot_count: int = 0
 
 
 def _clean(value: object) -> str | None:
@@ -234,6 +236,76 @@ def ingest_identity(
         gateway_identity.identity_source = identity_source
     gateway_identity.last_seen_at = seen_at
     gateway_identity.raw_payload = payload
+
+    if normalized.get("schema_version") == 2:
+        slot_rows = []
+        for item in normalized.get("packs", []):
+            if not isinstance(item, dict):
+                continue
+            slot = item.get("battery_slot")
+            if not isinstance(slot, int) or isinstance(slot, bool) or slot < 0 or slot > 15:
+                continue
+            row = db.scalar(
+                select(BmsSlotIdentity).where(
+                    BmsSlotIdentity.gateway_id == gateway.id,
+                    BmsSlotIdentity.battery_slot == slot,
+                )
+            )
+            if row is None:
+                row = BmsSlotIdentity(
+                    gateway_id=gateway.id,
+                    battery_slot=slot,
+                    raw_payload=item,
+                )
+                db.add(row)
+                db.flush()
+            values = {
+                "serial_number": item.get("serial"),
+                "device_type": item.get("device_type"),
+                "manufacturer": item.get("manufacturer"),
+                "model": item.get("model"),
+                "battery_model": item.get("battery_model"),
+                "software": item.get("software"),
+                "software_code": item.get("software_code"),
+                "hardware_version": item.get("hardware_version"),
+                "firmware_version": item.get("firmware_version"),
+                "protocol": item.get("protocol"),
+                "ble_mac": item.get("ble_mac"),
+            }
+            _apply_identity_fields(
+                row,
+                values,
+                (
+                    "serial_number", "device_type", "manufacturer", "model",
+                    "battery_model", "software", "software_code",
+                    "hardware_version", "firmware_version", "protocol", "ble_mac",
+                ),
+            )
+            address = item.get("rs485_address")
+            if isinstance(address, int) and not isinstance(address, bool):
+                row.rs485_address = address
+            row.identity_source = _clean(item.get("identity_source")) or "unknown"
+            row.identity_verified = bool(item.get("identity_verified"))
+            row.last_seen_at = seen_at
+            row.raw_payload = item
+            slot_rows.append(row)
+
+        try:
+            db.commit()
+            db.refresh(gateway_identity)
+            for row in slot_rows:
+                db.refresh(row)
+        except IntegrityError:
+            db.rollback()
+            raise
+        return IdentityIngestResult(
+            status="stored",
+            gateway_id=gateway.gateway_id,
+            gateway_identity_id=gateway_identity.id,
+            bms_identity_id=slot_rows[0].id if slot_rows else 0,
+            last_seen_at=seen_at,
+            slot_count=len(slot_rows),
+        )
 
     serial_number = _clean(device_values.get("serial_number"))
     bms_identity = None

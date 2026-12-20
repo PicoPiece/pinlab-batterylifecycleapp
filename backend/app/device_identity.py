@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Battery, BmsIdentity, GatewayBatteryAssignment, GatewayIdentity
+from app.models import Battery, BmsIdentity, BmsSlotIdentity, GatewayBatteryAssignment, GatewayIdentity
 from app.schemas import BmsIdentityRead, DeviceIdentityRead, GatewayIdentityRead
 
 
@@ -48,6 +48,12 @@ def device_identity(db: Session, battery: Battery) -> DeviceIdentityRead:
     gateway_row = db.scalar(
         select(GatewayIdentity).where(GatewayIdentity.gateway_id == gateway.id)
     )
+    slot_row = db.scalar(
+        select(BmsSlotIdentity).where(
+            BmsSlotIdentity.gateway_id == gateway.id,
+            BmsSlotIdentity.battery_slot == assignment.battery_slot,
+        )
+    )
     bms_row = db.scalar(
         select(BmsIdentity).where(BmsIdentity.gateway_id == gateway.id)
     )
@@ -60,15 +66,31 @@ def device_identity(db: Session, battery: Battery) -> DeviceIdentityRead:
         identity_source=gateway_row.identity_source if gateway_row else None,
         last_seen_at=_utc(gateway_row.last_seen_at) if gateway_row else None,
     )
-    bms_read = BmsIdentityRead(
-        serial_number=bms_row.serial_number if bms_row else None,
-        device_type=bms_row.device_type if bms_row else None,
-        hardware_version=bms_row.hardware_version if bms_row else None,
-        firmware_version=bms_row.firmware_version if bms_row else None,
-        protocol=bms_row.protocol if bms_row else None,
-        identity_source=bms_row.identity_source if bms_row else None,
-        last_seen_at=_utc(bms_row.last_seen_at) if bms_row else None,
-    )
+    if slot_row is not None:
+        bms_read = BmsIdentityRead(
+            serial_number=slot_row.serial_number,
+            device_type=slot_row.device_type,
+            hardware_version=slot_row.hardware_version,
+            firmware_version=slot_row.firmware_version,
+            protocol=slot_row.protocol,
+            identity_source=slot_row.identity_source,
+            last_seen_at=_utc(slot_row.last_seen_at),
+            model=slot_row.model,
+            software=slot_row.software,
+            ble_mac=slot_row.ble_mac,
+            rs485_address=slot_row.rs485_address,
+            identity_verified=slot_row.identity_verified,
+        )
+    else:
+        bms_read = BmsIdentityRead(
+            serial_number=bms_row.serial_number if bms_row else None,
+            device_type=bms_row.device_type if bms_row else None,
+            hardware_version=bms_row.hardware_version if bms_row else None,
+            firmware_version=bms_row.firmware_version if bms_row else None,
+            protocol=bms_row.protocol if bms_row else None,
+            identity_source=bms_row.identity_source if bms_row else None,
+            last_seen_at=_utc(bms_row.last_seen_at) if bms_row else None,
+        )
     last_seen = max(
         [value for value in (gateway_read.last_seen_at, bms_read.last_seen_at) if value],
         default=None,

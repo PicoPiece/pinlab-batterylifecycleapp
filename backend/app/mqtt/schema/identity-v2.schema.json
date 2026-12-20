@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pinlab.picopiece.com/schemas/mqtt/identity-v2.schema.json",
+  "title": "PinLab MQTT Multi-BMS Device Identity v2",
+  "description": "Gateway identity plus one auto-discovered identity entry per RS485 battery slot. Produced by gateway firmware with automatic RS485 sweep + BLE PACK_INFO/CELL_INFO address matching.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "gateway", "pack_discovery", "bms",
+    "measured_at", "time_quality", "updated_ms", "generation"
+  ],
+  "properties": {
+    "schema_version": {"const": 2},
+    "gateway": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gateway_id"],
+      "properties": {
+        "gateway_id": {"type": "string", "pattern": "^GW-[A-Za-z0-9_-]{1,64}$"},
+        "mac": {"type": ["string", "null"], "maxLength": 64},
+        "mac_source": {"type": ["string", "null"], "maxLength": 80},
+        "hardware_model": {"type": ["string", "null"], "maxLength": 120},
+        "hardware_revision": {"type": ["string", "null"], "maxLength": 80},
+        "hardware_revision_source": {"type": ["string", "null"], "maxLength": 80},
+        "firmware_version": {"type": ["string", "null"], "maxLength": 120},
+        "firmware_build": {"type": ["string", "null"], "maxLength": 120},
+        "firmware_commit": {"type": ["string", "null"], "maxLength": 120}
+      }
+    },
+    "pack_discovery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "pack_count", "mapped_count", "rs485_addresses"],
+      "properties": {
+        "method": {"type": "string", "maxLength": 80},
+        "pack_count": {"type": "integer", "minimum": 0, "maximum": 16},
+        "mapped_count": {"type": "integer", "minimum": 0, "maximum": 16},
+        "rs485_addresses": {
+          "type": "array", "maxItems": 16,
+          "items": {"type": "integer", "minimum": 1, "maximum": 254}
+        }
+      }
+    },
+    "bms": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["battery_slot", "rs485_address", "present", "identity_verified"],
+        "properties": {
+          "battery_slot": {"type": "integer", "minimum": 0, "maximum": 15},
+          "rs485_address": {"type": "integer", "minimum": 1, "maximum": 254},
+          "present": {"type": "boolean"},
+          "device_type": {"type": ["string", "null"], "maxLength": 80},
+          "manufacturer": {"type": ["string", "null"], "maxLength": 120},
+          "manufacturer_source": {"type": ["string", "null"], "maxLength": 80},
+          "model": {"type": ["string", "null"], "maxLength": 120},
+          "model_source": {"type": ["string", "null"], "maxLength": 80},
+          "battery_model": {"type": ["string", "null"], "maxLength": 120},
+          "battery_model_source": {"type": ["string", "null"], "maxLength": 80},
+          "software": {"type": ["string", "null"], "maxLength": 120},
+          "software_source": {"type": ["string", "null"], "maxLength": 80},
+          "software_code": {"type": ["string", "null"], "maxLength": 80},
+          "serial": {"type": ["string", "null"], "maxLength": 120},
+          "serial_source": {"type": ["string", "null"], "maxLength": 80},
+          "identity_verified": {"type": "boolean"},
+          "identity_source": {"type": ["string", "null"], "maxLength": 80},
+          "ble_mac": {"type": ["string", "null"], "maxLength": 32},
+          "hardware_version": {"type": ["string", "null"], "maxLength": 80},
+          "hardware_version_source": {"type": ["string", "null"], "maxLength": 80},
+          "firmware_version": {"type": ["string", "null"], "maxLength": 120},
+          "firmware_version_source": {"type": ["string", "null"], "maxLength": 80},
+          "protocol": {"type": ["string", "null"], "maxLength": 64}
+        }
+      }
+    },
+    "measured_at": {"type": "string", "format": "date-time"},
+    "time_quality": {"type": "string", "maxLength": 64},
+    "updated_ms": {"type": "integer", "minimum": 0},
+    "generation": {"type": "integer", "minimum": 0}
+  }
+}

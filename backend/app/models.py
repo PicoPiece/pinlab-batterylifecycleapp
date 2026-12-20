@@ -362,6 +362,44 @@ class BmsIdentity(Base):
     gateway: Mapped[Gateway] = relationship()
 
 
+class BmsSlotIdentity(Base):
+    """Latest per-slot BMS identity for an automatically matched pack."""
+
+    __tablename__ = "bms_slot_identities"
+    __table_args__ = (
+        UniqueConstraint("gateway_id", "battery_slot", name="uq_bms_slot_identity_gateway_slot"),
+        Index("ix_bms_slot_identity_gateway_slot", "gateway_id", "battery_slot"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    gateway_id: Mapped[int] = mapped_column(
+        ForeignKey("gateways.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    battery_slot: Mapped[int] = mapped_column(Integer, nullable=False)
+    rs485_address: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    serial_number: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    device_type: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    manufacturer: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    model: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    battery_model: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    software: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    software_code: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    hardware_version: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    firmware_version: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    protocol: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    ble_mac: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    identity_source: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    identity_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    raw_payload: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+    gateway: Mapped[Gateway] = relationship()
+
+
 class BatteryPresenceSession(Base):
     """Short-lived screen-presence sessions used to publish battery_view commands."""
 

@@ -7,6 +7,7 @@ import jsonschema
 
 SCHEMA_PATH = Path(__file__).with_name("schema") / "telemetry-v1.schema.json"
 IDENTITY_SCHEMA_PATH = Path(__file__).with_name("schema") / "identity-v1.schema.json"
+IDENTITY_V2_SCHEMA_PATH = Path(__file__).with_name("schema") / "identity-v2.schema.json"
 
 # Recorded as identity_source for documents that do not carry their own value
 # (the gateway firmware document does not send one).
@@ -121,7 +122,8 @@ def validate_identity_payload(payload: object, *, topic_gateway_id: str | None =
     """
     if not isinstance(payload, dict):
         raise IdentityValidationError("Identity payload must be a JSON object")
-    with _schema(IDENTITY_SCHEMA_PATH) as schema:
+    schema_path = IDENTITY_V2_SCHEMA_PATH if payload.get("schema_version") == 2 else IDENTITY_SCHEMA_PATH
+    with _schema(schema_path) as schema:
         try:
             jsonschema.validate(payload, schema)
         except jsonschema.ValidationError as exc:
@@ -141,7 +143,12 @@ def validate_identity_payload(payload: object, *, topic_gateway_id: str | None =
 
     normalized = dict(payload)
     normalized["gateway_id"] = _resolve_gateway_id(payload, topic_gateway_id)
-    normalized["connected_device"] = _connected_device(payload)
+    if payload.get("schema_version") == 2:
+        normalized["connected_device"] = {}
+        normalized["packs"] = list(payload.get("bms") or [])
+        normalized["last_seen"] = payload.get("measured_at")
+    else:
+        normalized["connected_device"] = _connected_device(payload)
     if _text(payload.get("identity_source")) is None:
         # The firmware does not send an identity_source; the document itself is
         # the source of truth, so record how it arrived instead of leaving NULL.
