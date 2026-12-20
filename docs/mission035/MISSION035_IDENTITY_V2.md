@@ -82,3 +82,22 @@ Battery Passport. Identity-v1 remains accepted for backward compatibility.
 
 - `~/PinLab/evidence/m032-033/phase5-identityv2-20261220/` (test logs,
   `e2e/e2e-identity-result.json`, screenshots, `MANIFEST.sha256`).
+
+## 7. Passport field sync fix (2026-12-20, commit cf032d5)
+
+User found two missing Passport fields: nominal voltage on new packs and serial
+number on all three packs. Root cause: battery records 18/19 were created with
+`nominal_voltage_v=NULL`; `Battery.serial_number` stayed NULL because identity-v2
+stored serials only in `bms_slot_identities`.
+
+- Backend ingest now also populates `Battery.serial_number` from a verified
+  identity-v2 slot serial when the assigned Battery serial is empty (manual
+  serials are preserved). Test added in `test_identity_v2.py`.
+- Production DB backfilled (backup `m035-passport-fix-20261220T030811Z`,
+  `db.dump` sha256 `daa5d2d3…`): serials `315815320191P` (17),
+  `315815210248P` (18), `315815320029P` (19); nominal voltage 51.2 V set for
+  packs 18/19 (same ES-LV-5 16S LiFePO4 model as pack 17); notes updated.
+- Deployed `rc-cf032d5` (backend/frontend/consumer). Identity E2E extended to
+  assert Passport serial and 51.2 V visible — 4/4 PASS.
+- Nominal capacity for packs 18/19 intentionally still NULL (existing pack 17
+  nominal 100 Ah conflicts with BMS full ~279-295 Ah; not guessed).

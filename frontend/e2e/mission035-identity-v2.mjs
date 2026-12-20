@@ -71,6 +71,9 @@ try {
     assert.match(text, new RegExp(row.mac));
     assert.match(text, /Identity verified (Có|Yes)/);
     assert.match(text, new RegExp(`RS485 address ${row.addr}`));
+    const bodyText = await page.locator("body").innerText();
+    assert.ok(bodyText.includes(row.serial), "Passport spec serial visible");
+    assert.match(bodyText, /51[,.]2\s*V/, "Passport nominal voltage visible");
     await page.screenshot({ path: path.join(evidenceDir, `identity-battery-${row.id}.png`), fullPage: true });
     pass(`Battery ${row.id} identity card`, `${row.asset}: serial ${row.serial}, MAC ${row.mac}, ADR ${row.addr}`);
   }
